@@ -1,0 +1,7 @@
+# GitHub data model
+
+`@devblocks/github` validates API responses with Zod, normalizes REST snake_case into `GithubProfile`, `GithubRepository`, and `GithubEvent`, then validates portable version 1 `GithubSnapshot` files. Snapshots contain only normalized public fields and retrieval timestamps, not raw responses.
+
+Each provider result reports `fetchedAt`, `cache` (`fresh` or `stale`), and rate-limit metadata. `Provenance<T>` represents a value, source (`manual`, `github`, `local-snapshot`, `sample`, `community`, or `default`), retrieval time, and freshness/error status. Field source choices are explicit. Manual values remain authoritative; the profile import UI only fills blank identity values, while repository additions require selection.
+
+The existing `DeveloperProfile` JSON schema remains backwards compatible. An optional typed `githubStats` object carries the four supported public metrics, the GitHub source, retrieval time, and fresh/stale status. `githubFieldSources` records source and freshness metadata for each explicitly synchronized identity field; a manual edit marks that field manual. The full normalized snapshot remains separate. Manual values remain authoritative; the profile import UI only fills blank identity values or refreshes fields already sourced from GitHub, metric import is an explicit choice, and repository additions require selection. Contribution calendar data is represented only by the future `ContributionCalendarProvider` contract; REST public events do not satisfy it.

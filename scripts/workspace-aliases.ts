@@ -9,6 +9,7 @@ const p = (rel: string) => path.join(root, "packages", rel);
 
 export const workspaceAliases = [
   { find: /^@devblocks\/core$/, replacement: p("core/src/index.ts") },
+  { find: /^@devblocks\/github$/, replacement: p("github/src/index.ts") },
   { find: /^@devblocks\/registry$/, replacement: p("registry/src/index.ts") },
   { find: /^@devblocks\/renderer-svg$/, replacement: p("renderer-svg/src/index.ts") },
   { find: /^@devblocks\/renderer-svg\/browser$/, replacement: p("renderer-svg/src/browser/index.ts") },

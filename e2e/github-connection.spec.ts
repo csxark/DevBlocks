@@ -1,0 +1,142 @@
+import { expect, test } from "@playwright/test";
+import { open } from "./helpers";
+
+const user = {
+  login: "octocat",
+  id: 583231,
+  name: "The Octocat",
+  bio: "A friendly GitHub mascot",
+  avatar_url: "https://avatars.githubusercontent.com/u/583231?v=4",
+  html_url: "https://github.com/octocat",
+  blog: "https://github.blog",
+  followers: 0,
+  following: 12,
+  public_repos: 1,
+  public_gists: 0,
+  created_at: "2011-01-25T18:44:36Z",
+  updated_at: "2026-11-28T00:00:00Z",
+};
+
+const repository = {
+  id: 1296269,
+  name: "Hello-World",
+  full_name: "octocat/Hello-World",
+  description: "My first repository on GitHub!",
+  html_url: "https://github.com/octocat/Hello-World",
+  homepage: null,
+  language: "JavaScript",
+  stargazers_count: 0,
+  forks_count: 9,
+  open_issues_count: 0,
+  created_at: "2011-01-26T19:01:12Z",
+  updated_at: "2026-11-28T00:00:00Z",
+  pushed_at: "2026-11-28T00:00:00Z",
+  topics: ["demo"],
+  archived: false,
+  fork: false,
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.clear();
+    localStorage.setItem(
+      "devblocks.profile.v1",
+      JSON.stringify({
+        displayName: "",
+        username: "octocat",
+        githubUrl: "",
+        blogUrl: "",
+        avatarUrl: "",
+        tagline: "My manually curated tagline",
+        bio: "My manually written bio",
+      }),
+    );
+  });
+});
+
+test("previews public data, imports selected fields, refreshes and disconnects", async ({
+  page,
+}, testInfo) => {
+  let requests = 0;
+  await page.route("https://api.github.com/**", async (route) => {
+    requests++;
+    const url = new URL(route.request().url());
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(url.pathname.endsWith("/repos") ? [repository] : user),
+    });
+  });
+
+  await open(page, "/profile");
+  await page.getByPlaceholder("GitHub username").fill("octocat");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByText("Preview: @octocat")).toBeVisible();
+  await expect(page.getByText(/Public repositories: 1/)).toBeVisible();
+  await expect(page.getByText(/octocat\/Hello-World/)).toBeVisible();
+  const connection = page.locator("section[aria-labelledby='github-connection-title']");
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await connection.evaluate((element) =>
+    window.scrollTo(0, window.scrollY + element.getBoundingClientRect().top - 100),
+  );
+  const bounds = await connection.boundingBox();
+  if (!bounds) throw new Error("The GitHub connection preview is not visible.");
+  await page.screenshot({
+    path: testInfo.outputPath("github-connection-preview.png"),
+    clip: bounds,
+  });
+
+  await page.getByRole("checkbox", { name: /octocat\/Hello-World/ }).check();
+  await page.getByRole("button", { name: "Import selected data" }).click();
+  await expect(page.locator("#pf-name")).toHaveValue("The Octocat");
+  await expect(page.locator("#pf-tagline")).toHaveValue("My manually curated tagline");
+  await expect(page.locator("#pf-bio")).toHaveValue("My manually written bio");
+  await expect(page.locator("#project-0-name")).toHaveValue("Hello-World");
+  await expect(page.locator("#project-0-description")).toHaveValue(
+    "My first repository on GitHub!",
+  );
+
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect.poll(() => requests).toBe(4);
+  await expect(page.getByText(/Retrieved public profile and 1 repositories/)).toBeVisible();
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByText(/GitHub snapshot disconnected and cache cleared/)).toBeVisible();
+  await expect(page.getByText("Preview: @octocat")).toHaveCount(0);
+});
+
+test("surfaces API errors without substituting zero metrics", async ({ page }) => {
+  await page.route("https://api.github.com/**", async (route) => {
+    await route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "Not Found" }),
+    });
+  });
+  await open(page, "/profile");
+  await page.getByPlaceholder("GitHub username").fill("deleted-user");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("not found");
+  await expect(page.getByText("Followers: 0")).toHaveCount(0);
+});
+
+test("identifies rate-limited public requests", async ({ page }) => {
+  await page.route("https://api.github.com/**", async (route) => {
+    await route.fulfill({
+      status: 429,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Expose-Headers": "Retry-After, X-RateLimit-Remaining, X-RateLimit-Reset",
+        "Retry-After": "0",
+        "X-RateLimit-Remaining": "0",
+        "X-RateLimit-Reset": "2000000000",
+      },
+      contentType: "application/json",
+      body: JSON.stringify({ message: "rate limited" }),
+    });
+  });
+  await open(page, "/profile");
+  await page.getByPlaceholder("GitHub username").fill("octocat");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("429");
+  await expect(page.getByText(/Rate limit remaining: 0/)).toBeVisible();
+});

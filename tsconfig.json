@@ -37,6 +37,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@devblocks/core": ["./packages/core/src/index.ts"],
+      "@devblocks/github": ["./packages/github/src/index.ts"],
       "@devblocks/registry": ["./packages/registry/src/index.ts"],
       "@devblocks/renderer-svg": ["./packages/renderer-svg/src/index.ts"],
       "@devblocks/renderer-svg/browser": ["./packages/renderer-svg/src/browser/index.ts"],

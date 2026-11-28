@@ -7,14 +7,25 @@ export const profileSchema = z.object({
   displayName: s,
   username: s,
   githubUrl: s,
+  blogUrl: s,
   avatarUrl: s,
   tagline: s,
   bio: s,
   links: z.array(z.object({ label: s, url: s })).max(50),
   skills: z.array(s).max(200),
-  projects: z.array(z.object({ name: s, description: s, url: s, tags: z.array(s).max(50) })).max(100),
+  projects: z.array(z.object({ name: s, description: s, url: s, tags: z.array(s).max(50), stars: z.number().int().nonnegative().optional(), forks: z.number().int().nonnegative().optional(), language: s.optional(), updatedAt: z.string().datetime({ offset: true }).optional(), source: z.enum(["manual", "github"]).optional(), fetchedAt: z.string().datetime({ offset: true }).optional(), dataFreshness: z.enum(["fresh", "stale"]).optional() })).max(100),
   experience: z.array(z.object({ role: s, organization: s, period: s })).max(100),
   contributions: z.array(z.object({ project: s, description: s, url: s })).max(100),
+  githubStats: z.object({ source: z.literal("github"), fetchedAt: z.string().datetime({ offset: true }), status: z.enum(["fresh", "stale"]),
+    publicRepositories: z.number().int().nonnegative().optional(), followers: z.number().int().nonnegative().optional(),
+    following: z.number().int().nonnegative().optional(), publicGists: z.number().int().nonnegative().optional() }).optional(),
+  githubFieldSources: z.object({
+    displayName: z.object({ source: z.enum(["manual", "github", "local-snapshot", "sample", "community", "default"]), fetchedAt: z.string().datetime({ offset: true }).optional(), status: z.enum(["fresh", "stale", "missing", "error", "sample"]).optional() }).optional(),
+    bio: z.object({ source: z.enum(["manual", "github", "local-snapshot", "sample", "community", "default"]), fetchedAt: z.string().datetime({ offset: true }).optional(), status: z.enum(["fresh", "stale", "missing", "error", "sample"]).optional() }).optional(),
+    githubUrl: z.object({ source: z.enum(["manual", "github", "local-snapshot", "sample", "community", "default"]), fetchedAt: z.string().datetime({ offset: true }).optional(), status: z.enum(["fresh", "stale", "missing", "error", "sample"]).optional() }).optional(),
+    blogUrl: z.object({ source: z.enum(["manual", "github", "local-snapshot", "sample", "community", "default"]), fetchedAt: z.string().datetime({ offset: true }).optional(), status: z.enum(["fresh", "stale", "missing", "error", "sample"]).optional() }).optional(),
+    avatarUrl: z.object({ source: z.enum(["manual", "github", "local-snapshot", "sample", "community", "default"]), fetchedAt: z.string().datetime({ offset: true }).optional(), status: z.enum(["fresh", "stale", "missing", "error", "sample"]).optional() }).optional(),
+  }).optional(),
 }).partial();
 
 export type ParseResult = { ok: true; profile: DeveloperProfile } | { ok: false; error: string };

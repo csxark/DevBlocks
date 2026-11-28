@@ -25,7 +25,7 @@ row("SVG worker", worker);
 row("lazy main-thread engine chunks", satoriChunks);
 row("layout.wasm", client.filter((f) => f.endsWith(".wasm")));
 row("font assets (woff)", client.filter((f) => f.endsWith(".woff")));
-for (const p of ["core", "registry", "renderer-svg", "react"]) {
+for (const p of ["core", "github", "registry", "renderer-svg", "react"]) {
   const d = path.join(root, "packages", p, "dist");
   if (existsSync(d)) row(`@devblocks/${p} dist (JS only)`, walk(d).filter((f) => f.endsWith(".js")));
 }

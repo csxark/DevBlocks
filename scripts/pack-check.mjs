@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
-const PKGS = ["core", "registry", "renderer-svg", "react", "cli"];
+const PKGS = ["core", "github", "registry", "renderer-svg", "react", "cli"];
 const run = (cmd, args, cwd, opts = {}) => execFileSync(cmd, args, { cwd, stdio: opts.quiet ? "pipe" : "inherit", encoding: "utf8", env: { ...process.env, npm_config_fund: "false", npm_config_audit: "false" } });
 const report = { packages: {}, checks: [] };
 const ok = (name) => { report.checks.push(name); console.log(`✓ ${name}`); };

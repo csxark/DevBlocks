@@ -10,14 +10,16 @@ export const developerStatsSvg: SvgComponentRenderer = {
     const user = str(config, "username").trim() || "your-username";
     const stats = mockStats(config);
     const grid = str(config, "layout") === "grid";
+    const actual = str(config, "dataStatus") === "fresh" || str(config, "dataStatus") === "stale";
+    const dataLabel = actual ? (str(config, "dataStatus") === "stale" ? "Cached GitHub data" : "GitHub public data · current at retrieval") : "Sample numbers · not live GitHub data";
     return (
       <Card theme={t}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <div style={{ display: "flex", fontSize: 16, fontWeight: 700, color: t.accent, flex: 1, lineClamp: 1 }}>{user}'s GitHub stats</div>
-          <SampleBadge theme={t} />
+          {!actual && <SampleBadge theme={t} />}
         </div>
-        <div style={{ display: "flex", fontSize: 11, color: t.textMuted, fontFamily: t.fontMono, marginTop: 4 }}>Sample numbers · not live GitHub data</div>
-        {stats.length === 0 && <div style={{ display: "flex", marginTop: 16, color: t.textMuted }}>All statistics hidden.</div>}
+        <div style={{ display: "flex", fontSize: 11, color: t.textMuted, fontFamily: t.fontMono, marginTop: 4 }}>{dataLabel}{actual && str(config, "githubStats.fetchedAt") ? ` · ${str(config, "githubStats.fetchedAt")}` : ""}</div>
+        {stats.length === 0 && <div style={{ display: "flex", marginTop: 16, color: t.textMuted }}>{actual ? "GitHub metric unavailable." : "All statistics hidden."}</div>}
         {grid ? (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
             {stats.map((s) => (

@@ -15,6 +15,7 @@ Three layers, all kept:
 | `rendering.spec.ts` | the module worker starts, `layout.wasm` is fetched as its own file, SVG displayed; fallback to the main thread when the worker fails; rapid edits → only the last result shown |
 | `export.spec.ts` | README + SVG tabs, ZIP download, unzipped README uses `./assets/devblocks/*.svg`, SVGs valid with `<title>`, React and JSON files present |
 | `responsive.spec.ts` | 360×800, 390×844, 430×932, 768×1024, 1024×768, 1280×800, 1440×900: no horizontal overflow on landing, registry, React page and playground; mobile panel tabs reachable; controls ≥ 32 px; preview fits |
+| `github-connection.spec.ts` | mocked public profile/repository retrieval, preview and selection, safe import, manual tagline preservation, refresh, disconnect, 404 and 429 states |
 | `visual.spec.ts` | 12 baselines: landing desktop/mobile, registry desktop/mobile, component details, playground desktop/mobile, GitHub preview, React preview, themes, export modal, profile |
 
 Text in Satori SVGs is drawn as paths, so tests check SVG changes and accessible names (`alt`/`<title>`) rather than searching for text inside the SVG.

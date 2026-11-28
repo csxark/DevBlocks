@@ -11,6 +11,7 @@ import { defaultProfile } from "@/profile/defaults";
 import { resetProfile, setProfile, useProfile } from "@/profile/store";
 import { isValidUrl } from "@devblocks/core";
 import type { DeveloperProfile } from "@devblocks/core";
+import { GithubConnection } from "./GithubConnection";
 
 const urlError = (v: string) => (v && !isValidUrl(v) ? "Use a full URL starting with https://" : undefined);
 
@@ -38,11 +39,13 @@ function Section({ title, desc, children, action }: { title: string; desc?: stri
   );
 }
 
+type TextFieldKey<T> = { [K in keyof T]: Exclude<T[K], undefined> extends string | string[] ? K : never }[keyof T] & string;
+
 /** Repeatable rows of string fields (links, projects, experience, contributions). */
-function Rows<T extends { [K in keyof T]: string | string[] }>({ name, items, blank, fields, onChange }: {
-  name: string; items: T[]; blank: T; fields: { key: keyof T & string; label: string; url?: boolean; list?: boolean; wide?: boolean }[]; onChange: (items: T[]) => void;
+function Rows<T extends object>({ name, items, blank, fields, onChange }: {
+  name: string; items: T[]; blank: T; fields: { key: TextFieldKey<T>; label: string; url?: boolean; list?: boolean; wide?: boolean }[]; onChange: (items: T[]) => void;
 }) {
-  const set = (i: number, key: string, v: string | string[]) => onChange(items.map((it, j) => (j === i ? { ...it, [key]: v } : it)));
+  const set = (i: number, key: TextFieldKey<T>, v: string | string[]) => onChange(items.map((it, j) => (j === i ? { ...it, [key]: v } as T : it)));
   return (
     <div className="space-y-3">
       {items.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
@@ -72,7 +75,13 @@ function Rows<T extends { [K in keyof T]: string | string[] }>({ name, items, bl
 export function ProfileEditor() {
   const p = useProfile();
   const fileRef = useRef<HTMLInputElement>(null);
-  const patch = (part: Partial<DeveloperProfile>) => setProfile({ ...p, ...part });
+  const patch = (part: Partial<DeveloperProfile>) => {
+    const githubFieldSources = { ...p.githubFieldSources };
+    for (const field of ["displayName", "bio", "githubUrl", "blogUrl", "avatarUrl"] as const) {
+      if (Object.hasOwn(part, field)) githubFieldSources[field] = { source: "manual" };
+    }
+    setProfile({ ...p, ...part, ...(Object.keys(githubFieldSources).length ? { githubFieldSources } : {}) });
+  };
 
   const onImport = async (file: File | undefined) => {
     if (!file) return;
@@ -96,11 +105,14 @@ export function ProfileEditor() {
           <Field id="pf-name" label="Display name" value={p.displayName} onChange={(v) => patch({ displayName: v })} />
           <Field id="pf-username" label="GitHub username" value={p.username} onChange={(v) => patch({ username: v })} />
           <Field id="pf-github" label="GitHub profile URL" url value={p.githubUrl} onChange={(v) => patch({ githubUrl: v })} />
+          <Field id="pf-blog" label="Blog URL" url value={p.blogUrl ?? ""} onChange={(v) => patch({ blogUrl: v })} />
           <Field id="pf-avatar" label="Avatar URL" url value={p.avatarUrl} onChange={(v) => patch({ avatarUrl: v })} placeholder="https://…" />
           <div className="sm:col-span-2"><Field id="pf-tagline" label="Tagline" value={p.tagline} onChange={(v) => patch({ tagline: v })} placeholder="One line about what you build" /></div>
           <div className="sm:col-span-2"><Field id="pf-bio" label="Biography" multiline value={p.bio} onChange={(v) => patch({ bio: v })} /></div>
         </div>
       </Section>
+
+      <GithubConnection />
 
       <Section title="Skills" desc="One per line. Feeds Skill Matrix, Tech Stack and Terminal.">
         <Label htmlFor="pf-skills" className="sr-only">Skills</Label>

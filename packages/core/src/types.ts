@@ -27,9 +27,13 @@ export interface ProfileBinding {
 
 /** Closed set of profile values a property can follow. */
 export type ProfileField =
-  | "displayName" | "username" | "tagline" | "bio" | "avatarUrl" | "githubUrl" | "skills" | "links.url"
+  | "displayName" | "username" | "tagline" | "bio" | "avatarUrl" | "githubUrl" | "blogUrl" | "skills" | "links.url"
   | "projects.0.name" | "projects.0.description" | "projects.0.url" | "projects.0.tags"
-  | "contributions.summary" | "terminal.lines";
+  | "contributions.summary" | "terminal.lines"
+  | "githubStats.publicRepositories" | "githubStats.followers" | "githubStats.following" | "githubStats.publicGists"
+  | "githubStats.status" | "githubStats.fetchedAt"
+  | "projects.0.stars" | "projects.0.source" | "projects.0.starsAvailable"
+  | "projects.0.forks" | "projects.0.updatedAt" | "projects.0.dataFreshness";
 
 /**
  * Alt-text template. `{key}` inserts a value, `{key|fallback}` a fallback for empty values, `{key:count}` a
@@ -140,14 +144,35 @@ export interface ComponentManifest {
 export type RegistryComponent = ComponentManifest;
 
 export interface ProfileLink { label: string; url: string }
-export interface ProfileProject { name: string; description: string; url: string; tags: string[] }
+export interface ProfileProject {
+  name: string; description: string; url: string; tags: string[];
+  stars?: number; forks?: number; language?: string; updatedAt?: string; source?: "manual" | "github"; fetchedAt?: string; dataFreshness?: "fresh" | "stale";
+}
 export interface ProfileExperience { role: string; organization: string; period: string }
 export interface ProfileContribution { project: string; description: string; url: string }
+export interface GithubProfileStats {
+  source: "github";
+  fetchedAt: string;
+  status: "fresh" | "stale";
+  publicRepositories?: number;
+  followers?: number;
+  following?: number;
+  publicGists?: number;
+}
+
+export type SynchronizedProfileField = "displayName" | "bio" | "githubUrl" | "blogUrl" | "avatarUrl";
+export type ProfileDataSource = "manual" | "github" | "local-snapshot" | "sample" | "community" | "default";
+export interface ProfileValueProvenance {
+  source: ProfileDataSource;
+  fetchedAt?: string;
+  status?: "fresh" | "stale" | "missing" | "error" | "sample";
+}
 
 export interface DeveloperProfile {
   displayName: string;
   username: string;
   githubUrl: string;
+  blogUrl?: string;
   avatarUrl: string;
   tagline: string;
   bio: string;
@@ -156,6 +181,8 @@ export interface DeveloperProfile {
   projects: ProfileProject[];
   experience: ProfileExperience[];
   contributions: ProfileContribution[];
+  githubStats?: GithubProfileStats;
+  githubFieldSources?: Partial<Record<SynchronizedProfileField, ProfileValueProvenance>>;
 }
 
 /** One placed block in a composition (in-memory and localStorage shape). */

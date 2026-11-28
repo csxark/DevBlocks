@@ -99,8 +99,16 @@
       },
       "devDependencies": {
         "@devblocks/core": "0.1.0",
+        "@devblocks/github": "0.1.0",
         "@devblocks/registry": "0.1.0",
         "@devblocks/renderer-svg": "0.1.0",
+      },
+    },
+    "packages/github": {
+      "name": "@devblocks/github",
+      "version": "0.1.0",
+      "dependencies": {
+        "zod": "^4.6.7",
       },
     },
     "packages/core": {
@@ -194,6 +202,8 @@
     "@devblocks/cli": ["@devblocks/cli@workspace:packages/cli"],
 
     "@devblocks/core": ["@devblocks/core@workspace:packages/core"],
+
+    "@devblocks/github": ["@devblocks/github@workspace:packages/github"],
 
     "@devblocks/react": ["@devblocks/react@workspace:packages/react"],
 

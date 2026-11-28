@@ -71,6 +71,23 @@ export function createProgram(io: Io, setCode: (n: number) => void): Command {
     .option("--heading <text>", "heading for the managed section (overrides config)")
     .action(run((ctx) => commands.sync(ctx, program.commands.find((c) => c.name() === "sync")!.opts() as { check: boolean; heading?: string })));
 
+  const profile = program.command("profile").description("manage optional public GitHub profile data");
+  profile.command("fetch")
+    .description("explicitly fetch and save a public GitHub profile snapshot")
+    .option("--provider <provider>", "data provider", "github")
+    .option("--username <username>", "GitHub username (defaults to the project profile)")
+    .option("--limit <count>", "maximum repositories to save", (v) => Number(v), 100)
+    .option("--refresh", "bypass fresh cached data", false)
+    .action(run((ctx) => {
+      const cmd = program.commands.find((c) => c.name() === "profile")!.commands.find((c) => c.name() === "fetch")!;
+      const opts = cmd.opts() as { provider: string; username?: string; limit: number; refresh: boolean };
+      if (opts.provider !== "github") { ctx.r.error(`Unsupported provider "${opts.provider}". Available: github.`); return Promise.resolve(2); }
+      return commands.fetchGithubProfile(ctx, opts);
+    }));
+  profile.command("inspect")
+    .description("validate and inspect the stored GitHub snapshot")
+    .action(run((ctx) => commands.inspectGithubProfile(ctx)));
+
   return program;
 }
 

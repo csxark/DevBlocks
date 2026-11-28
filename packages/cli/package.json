@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@devblocks/core": "0.1.0",
+    "@devblocks/github": "0.1.0",
     "@devblocks/registry": "0.1.0",
     "@devblocks/renderer-svg": "0.1.0"
   },

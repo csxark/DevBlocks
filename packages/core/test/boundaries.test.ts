@@ -10,10 +10,11 @@ import { describe, expect, it } from "vitest";
 const root = path.resolve(__dirname, "../../..");
 const GRAPH: Record<string, string[]> = {
   core: [],
+  github: [],
   registry: ["@devblocks/core"],
   "renderer-svg": ["@devblocks/core", "@devblocks/registry"],
   react: ["@devblocks/core", "@devblocks/registry"],
-  cli: ["@devblocks/core", "@devblocks/registry", "@devblocks/renderer-svg"],
+  cli: ["@devblocks/core", "@devblocks/registry", "@devblocks/renderer-svg", "@devblocks/github"],
 };
 /** Node built-ins are allowed only in Node adapters and the CLI. */
 const NODE_OK = (pkg: string, rel: string) => pkg === "cli" || (pkg === "renderer-svg" && rel.startsWith("node/"));

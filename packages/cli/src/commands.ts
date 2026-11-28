@@ -12,6 +12,7 @@ import { exists, MAX_SVG_BYTES, readSmallText, resolveInside, toPosixRel, Unsafe
 import type { GlobalOptions, Io } from "./output.ts";
 import { Reporter } from "./output.ts";
 import { planReadmeSync } from "./readme.ts";
+import { createGithubRestProvider, GITHUB_CACHE_TTL_MS, makeGithubSnapshot, githubSnapshotSchema, type GithubSnapshot } from "@devblocks/github";
 
 export interface Ctx { io: Io; opts: GlobalOptions; r: Reporter }
 export const makeCtx = (io: Io, opts: GlobalOptions): Ctx => ({ io, opts, r: new Reporter(io, opts) });
@@ -250,13 +251,69 @@ export async function validate(ctx: Ctx): Promise<number> {
 
 export interface BuildItem { id: string; file: string; theme: string; status: "written" | "unchanged" | "skipped" | "failed"; message?: string; bytes?: number }
 
+export function resolveGithubSnapshotProfile(profile: DeveloperProfile, snapshot: GithubSnapshot, now = Date.now()): DeveloperProfile {
+  const age = now - Date.parse(snapshot.fetchedAt);
+  const status = snapshot.status === "stale" || age < 0 || age >= GITHUB_CACHE_TTL_MS ? "stale" : "fresh";
+  const next = { ...profile };
+  const sources = { ...profile.githubFieldSources };
+  const importField = <K extends "displayName" | "bio" | "githubUrl" | "blogUrl" | "avatarUrl">(field: K, value: string | undefined) => {
+    if (!value || (profile[field] && profile.githubFieldSources?.[field]?.source !== "github")) return;
+    next[field] = value;
+    sources[field] = { source: "github", fetchedAt: snapshot.fetchedAt, status };
+  };
+  importField("displayName", snapshot.profile.displayName);
+  importField("bio", snapshot.profile.bio);
+  importField("githubUrl", snapshot.profile.profileUrl);
+  importField("blogUrl", snapshot.profile.blogUrl);
+  importField("avatarUrl", snapshot.profile.avatarUrl);
+  if (Object.keys(sources).length) next.githubFieldSources = sources;
+  next.githubStats = {
+    source: "github",
+    fetchedAt: snapshot.fetchedAt,
+    status,
+    ...(snapshot.profile.publicRepositories !== undefined ? { publicRepositories: snapshot.profile.publicRepositories } : {}),
+    ...(snapshot.profile.followers !== undefined ? { followers: snapshot.profile.followers } : {}),
+    ...(snapshot.profile.following !== undefined ? { following: snapshot.profile.following } : {}),
+    ...(snapshot.profile.publicGists !== undefined ? { publicGists: snapshot.profile.publicGists } : {}),
+  };
+  const existingUrls = new Set(profile.projects.map((project) => project.url));
+  const availableSlots = Math.max(0, 100 - profile.projects.length);
+  const importedProjects: DeveloperProfile["projects"] = snapshot.repositories.filter((repository) => !existingUrls.has(repository.url)).slice(0, availableSlots).map((repository) => ({
+    name: repository.name,
+    description: repository.description ?? "",
+    url: repository.url,
+    tags: [repository.language, ...repository.topics].filter((tag): tag is string => !!tag),
+    ...(repository.stars !== undefined ? { stars: repository.stars } : {}),
+    ...(repository.forks !== undefined ? { forks: repository.forks } : {}),
+    ...(repository.language ? { language: repository.language } : {}),
+    ...(repository.updatedAt ? { updatedAt: repository.updatedAt } : {}),
+    source: "github" as const,
+    fetchedAt: snapshot.fetchedAt,
+    dataFreshness: status,
+  }));
+  if (importedProjects.length) next.projects = [...profile.projects, ...importedProjects];
+  return next;
+}
+
+async function loadGithubSnapshot(root: string): Promise<GithubSnapshot | undefined> {
+  const target = await resolveInside(root, GITHUB_SNAPSHOT_FILE, "GitHub snapshot");
+  const text = await readSmallText(target, 2_000_000);
+  if (text === null) return undefined;
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { throw new Error("Stored GitHub snapshot is malformed; run `devblocks profile fetch --refresh`."); }
+  const parsed = githubSnapshotSchema.safeParse(raw);
+  if (!parsed.success) throw new Error("Stored GitHub snapshot is invalid; run `devblocks profile fetch --refresh`.");
+  return parsed.data;
+}
+
 /** Same inputs as the web export: slug, override props, profile, theme → shared renderToSvg. */
 export async function build(ctx: Ctx): Promise<number> {
   const started = Date.now();
   const root = path.resolve(ctx.opts.cwd);
   const loaded = await loadProject(root);
   if (!loaded.ok) { loaded.errors.forEach((e) => ctx.r.error(e)); ctx.r.json({ ok: false, errors: loaded.errors }); return 1; }
-  const p = loaded.project;
+  const snapshot = await loadGithubSnapshot(root);
+  const p = { ...loaded.project, profile: snapshot ? resolveGithubSnapshotProfile(loaded.project.profile, snapshot) : loaded.project.profile };
   const issues = await validateProject(p);
   const blocking = issues.filter((i) => i.severity === "error" && !i.where.includes(".props."));
   printIssues(ctx, issues.filter((i) => ctx.opts.verbose || i.severity === "error"));
@@ -324,7 +381,8 @@ export async function sync(ctx: Ctx, o: { check: boolean; heading?: string }): P
   const root = path.resolve(ctx.opts.cwd);
   const loaded = await loadProject(root);
   if (!loaded.ok) { loaded.errors.forEach((e) => ctx.r.error(e)); return 1; }
-  const p = loaded.project;
+  const snapshot = await loadGithubSnapshot(root);
+  const p = { ...loaded.project, profile: snapshot ? resolveGithubSnapshotProfile(loaded.project.profile, snapshot) : loaded.project.profile };
   let readmePath: string, outDir: string;
   try {
     readmePath = await resolveInside(root, p.config.output.readme, "output.readme");
@@ -365,4 +423,63 @@ export async function sync(ctx: Ctx, o: { check: boolean; heading?: string }): P
   ctx.r.success(`${plan.inserted ? "Added a DevBlocks section to" : "Updated the DevBlocks section in"} ${rel}.`);
   ctx.r.json({ ok: true, changed: true });
   return 0;
+}
+
+const GITHUB_SNAPSHOT_FILE = ".devblocks/data/github-profile.json";
+
+/** Explicit network operation. Ordinary init/build/validate/sync paths never call GitHub. */
+export async function fetchGithubProfile(ctx: Ctx, o: { username?: string; limit: number; refresh: boolean }): Promise<number> {
+  const root = path.resolve(ctx.opts.cwd);
+  const loaded = await loadProject(root);
+  if (!loaded.ok) { loaded.errors.forEach((e) => ctx.r.error(e)); return 1; }
+  const username = (o.username ?? loaded.project.profile.username).replace(/^@/, "").trim();
+  if (!username) { ctx.r.error("Provide --username or set a GitHub username in the project profile."); return 1; }
+  if (!Number.isInteger(o.limit) || o.limit < 1 || o.limit > 500) { ctx.r.error("--limit must be a whole number from 1 to 500."); return 1; }
+  try {
+    const target = await resolveInside(root, GITHUB_SNAPSHOT_FILE, "GitHub snapshot");
+    if (!o.refresh) {
+      const saved = await readSmallText(target, 2_000_000);
+      if (saved !== null) {
+        let parsedJson: unknown;
+        try { parsedJson = JSON.parse(saved); } catch { throw new Error("Stored GitHub snapshot is malformed; pass --refresh to replace it."); }
+        const parsed = githubSnapshotSchema.safeParse(parsedJson);
+        if (!parsed.success) throw new Error("Stored GitHub snapshot is invalid; pass --refresh to replace it.");
+        const snapshot = parsed.data;
+        const enoughRepositories = snapshot.repositories.length >= o.limit ||
+          (snapshot.profile.publicRepositories !== undefined && snapshot.profile.publicRepositories <= snapshot.repositories.length);
+        if (snapshot.username.toLowerCase() === username.toLowerCase() && snapshot.status === "fresh" &&
+          Date.now() - Date.parse(snapshot.fetchedAt) < GITHUB_CACHE_TTL_MS && enoughRepositories) {
+          ctx.r.success(`Using fresh cached GitHub data from ${snapshot.fetchedAt}.`);
+          ctx.r.json({ ok: true, cached: true, snapshot: GITHUB_SNAPSHOT_FILE, username, fetchedAt: snapshot.fetchedAt, repositories: snapshot.repositories.length, cache: "fresh", rateLimit: snapshot.rateLimit });
+          return 0;
+        }
+      }
+    }
+    const provider = createGithubRestProvider();
+    ctx.r.step(`Fetching public GitHub profile for ${username}`);
+    const profile = await provider.getUserProfile(username, { refresh: o.refresh });
+    const repos = await provider.getRepositories(username, { maxResults: Math.max(0, Math.min(o.limit, 500)), sort: "updated", ownership: "owner", refresh: o.refresh });
+    const snapshot = makeGithubSnapshot(profile.data, repos.data, profile.fetchedAt, provider.getRateLimitStatus(), profile.cache === "stale" || repos.cache === "stale" ? "stale" : "fresh");
+    const validated = githubSnapshotSchema.safeParse(snapshot);
+    if (!validated.success) throw new Error("Normalized GitHub snapshot failed validation.");
+    if (!ctx.opts.dryRun) await writeText(target, JSON.stringify(snapshot, null, 2) + "\n", 2_000_000);
+    ctx.r.success(`${ctx.opts.dryRun ? "Would save" : "Saved"} ${GITHUB_SNAPSHOT_FILE} (${repos.data.length} public repositories).`);
+    ctx.r.info(`Profile fields are preserved in ${loaded.project.config.profile}; build remains offline. Run "devblocks profile inspect" to review this snapshot.`);
+    ctx.r.json({ ok: true, dryRun: ctx.opts.dryRun, snapshot: GITHUB_SNAPSHOT_FILE, username, fetchedAt: snapshot.fetchedAt, repositories: repos.data.length, cache: snapshot.status, rateLimit: snapshot.rateLimit });
+    return 0;
+  } catch (e) { ctx.r.error(e instanceof Error ? e.message : String(e)); return 1; }
+}
+
+export async function inspectGithubProfile(ctx: Ctx): Promise<number> {
+  const root = path.resolve(ctx.opts.cwd);
+  try {
+    const target = await resolveInside(root, GITHUB_SNAPSHOT_FILE, "GitHub snapshot");
+    const text = await readSmallText(target, 2_000_000);
+    if (text === null) { ctx.r.error(`No stored GitHub snapshot at ${GITHUB_SNAPSHOT_FILE}. Run "devblocks profile fetch --provider github".`); return 1; }
+    const parsed = githubSnapshotSchema.safeParse(JSON.parse(text));
+    if (!parsed.success) { ctx.r.error("Stored GitHub snapshot is invalid; fetch it again."); return 1; }
+    ctx.r.info(`${parsed.data.username}: ${parsed.data.repositories.length} repositories; fetched ${parsed.data.fetchedAt}.`);
+    ctx.r.json(parsed.data);
+    return 0;
+  } catch (e) { ctx.r.error(e instanceof Error ? e.message : String(e)); return 1; }
 }

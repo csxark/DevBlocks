@@ -5,6 +5,7 @@ export const defaultProfile: DeveloperProfile = {
   displayName: "Ark Tandon",
   username: "csxark",
   githubUrl: "https://github.com/csxark",
+  blogUrl: "",
   avatarUrl: "",
   tagline: "",
   bio: "",
