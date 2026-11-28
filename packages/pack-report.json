@@ -1,0 +1,37 @@
+{
+  "packages": {
+    "core": {
+      "files": 31,
+      "size": 11118,
+      "unpackedSize": 35305
+    },
+    "registry": {
+      "files": 29,
+      "size": 7362,
+      "unpackedSize": 25425
+    },
+    "renderer-svg": {
+      "files": 70,
+      "size": 373559,
+      "unpackedSize": 752353
+    },
+    "react": {
+      "files": 30,
+      "size": 10757,
+      "unpackedSize": 38210
+    },
+    "cli": {
+      "files": 13,
+      "size": 930399,
+      "unpackedSize": 2677048
+    }
+  },
+  "checks": [
+    "npm pack --dry-run: only dist, README.md, LICENSE and package.json",
+    "Node ESM: core, registry, SVG render with tarball fonts + layout.wasm, Cyrillic pack, React 19 SSR",
+    "TypeScript (NodeNext, strict, skipLibCheck off) against the shipped declarations",
+    "Browser bundler (Vite) resolves @devblocks/react, its stylesheet and the browser adapters",
+    "React 18.2 peer: all eight components SSR",
+    "CLI tarball: init, add, build with bundled fonts + wasm, no web-app files"
+  ]
+}

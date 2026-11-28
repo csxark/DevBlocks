@@ -1,0 +1,88 @@
+import { Command, CommanderError, Option } from "commander";
+import * as commands from "./commands.ts";
+import type { GlobalOptions, Io } from "./output.ts";
+
+export const CLI_VERSION = "0.1.0";
+
+const collect = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
+
+/** Builds the commander program. Every action resolves to an exit code instead of calling process.exit. */
+export function createProgram(io: Io, setCode: (n: number) => void): Command {
+  const program = new Command("devblocks")
+    .description("Build DevBlocks developer-profile SVGs and keep your README in sync. Works offline, no account.")
+    .version(CLI_VERSION, "-v, --version")
+    .option("--cwd <dir>", "project folder", process.cwd())
+    .option("-y, --yes", "answer yes to every confirmation (needed for README changes in CI)", false)
+    .option("--dry-run", "show what would change without writing files", false)
+    .option("--overwrite", "replace existing files or entries", false)
+    .option("--json", "print machine-readable JSON on stdout", false)
+    .option("-q, --quiet", "print errors only", false)
+    .option("--verbose", "print extra detail", false)
+    .showHelpAfterError("(run with --help for usage)")
+    .exitOverride()
+    .configureOutput({ writeOut: (s) => io.out(s.trimEnd()), writeErr: (s) => io.err(s.trimEnd()) });
+
+  const run = (fn: (ctx: commands.Ctx) => Promise<number>) => async (...args: unknown[]) => {
+    const cmd = args[args.length - 1] as Command;
+    const ctx = commands.makeCtx(io, cmd.optsWithGlobals() as GlobalOptions);
+    try { setCode(await fn(ctx)); }
+    catch (e) { ctx.r.error(e instanceof Error ? e.message : String(e)); if (ctx.opts.verbose && e instanceof Error && e.stack) io.err(e.stack); setCode(1); }
+  };
+
+  program.command("init")
+    .description("create devblocks.config.json, devblocks.profile.json and the output folder")
+    .option("--defaults", "use defaults without asking questions", false)
+    .addOption(new Option("--theme <id>", "theme id"))
+    .option("--components <list>", "comma-separated starter components", collect)
+    .option("--name <name>", "your display name")
+    .option("--username <username>", "your GitHub username")
+    .option("--heading <text>", "heading for the managed README section")
+    .action(run((ctx) => {
+      const o = (program.commands.find((c) => c.name() === "init")!.opts()) as commands.InitOptions;
+      return commands.init(ctx, o);
+    }));
+
+  program.command("add")
+    .description("add one or more built-in components to the project")
+    .argument("<components...>", "component ids, e.g. profile-hero skill-matrix")
+    .action(run((ctx) => commands.add(ctx, program.commands.find((c) => c.name() === "add")!.args)));
+
+  program.command("remove").alias("rm")
+    .description("remove components from the project (generated SVGs are kept)")
+    .argument("<components...>", "component ids")
+    .action(run((ctx) => commands.remove(ctx, program.commands.find((c) => c.name() === "remove")!.args)));
+
+  program.command("list").alias("ls")
+    .description("list the built-in components")
+    .option("--installed", "only components configured in this project", false)
+    .action(run((ctx) => commands.list(ctx, program.commands.find((c) => c.name() === "list")!.opts() as { installed: boolean })));
+
+  program.command("validate")
+    .description("check configuration, profile, themes, properties and paths")
+    .action(run((ctx) => commands.validate(ctx)));
+
+  program.command("build")
+    .description("render every enabled component to SVG with the shared Satori engine")
+    .action(run((ctx) => commands.build(ctx)));
+
+  program.command("sync")
+    .description("update the DevBlocks section of README.md between <!-- devblocks:start --> and <!-- devblocks:end -->")
+    .option("--check", "exit with code 1 when the README section is out of date", false)
+    .option("--heading <text>", "heading for the managed section (overrides config)")
+    .action(run((ctx) => commands.sync(ctx, program.commands.find((c) => c.name() === "sync")!.opts() as { check: boolean; heading?: string })));
+
+  return program;
+}
+
+/** Runs the CLI with argv (without node and script) and returns the exit code. */
+export async function runCli(argv: string[], io: Io): Promise<number> {
+  let code = 0;
+  const program = createProgram(io, (n) => { code = n; });
+  try {
+    await program.parseAsync(argv, { from: "user" });
+  } catch (e) {
+    if (e instanceof CommanderError) return e.exitCode === 0 || e.code === "commander.helpDisplayed" || e.code === "commander.version" ? 0 : 2;
+    throw e;
+  }
+  return code;
+}

@@ -1,0 +1,39 @@
+import { useNavigate } from "@tanstack/react-router";
+import { BookOpen, Boxes, Palette, SquareTerminal } from "lucide-react";
+import { useEffect } from "react";
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { registry } from "@devblocks/registry";
+
+export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onOpenChange(!open); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onOpenChange]);
+
+  const go = (fn: () => void) => { onOpenChange(false); fn(); };
+  return (
+    <CommandDialog open={open} onOpenChange={onOpenChange}>
+      <CommandInput placeholder="Search components and pages…" />
+      <CommandList>
+        <CommandEmpty>No results.</CommandEmpty>
+        <CommandGroup heading="Components">
+          {registry.map((c) => (
+            <CommandItem key={c.meta.slug} value={`${c.meta.name} ${c.meta.tags.join(" ")}`} onSelect={() => go(() => navigate({ to: "/components/$slug", params: { slug: c.meta.slug } }))}>
+              <Boxes /> {c.meta.name}
+              <span className="ml-auto text-xs text-muted-foreground">{c.meta.category}</span>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        <CommandGroup heading="Pages">
+          <CommandItem onSelect={() => go(() => navigate({ to: "/playground" }))}><SquareTerminal /> Playground</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/themes" }))}><Palette /> Themes</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/docs" }))}><BookOpen /> Documentation</CommandItem>
+        </CommandGroup>
+      </CommandList>
+    </CommandDialog>
+  );
+}

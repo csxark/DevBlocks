@@ -1,0 +1,63 @@
+{
+  "name": "@devblocks/renderer-svg",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DevBlocks SVG renderer: Satori-based, deterministic, validated SVG output for every DevBlocks component, with bundled fonts and layout.wasm.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "node": "./dist/node/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/index.d.ts",
+      "import": "./dist/browser/index.js"
+    },
+    "./data-url": {
+      "types": "./dist/data-url.d.ts",
+      "import": "./dist/data-url.js"
+    },
+    "./layout.wasm": "./dist/layout.wasm",
+    "./fonts/*": "./dist/fonts/*",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "module": "./dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node ../../scripts/build-packages.mjs renderer-svg"
+  },
+  "dependencies": {
+    "@devblocks/core": "0.1.0",
+    "@devblocks/registry": "0.1.0",
+    "satori": "^0.63.2",
+    "fast-xml-parser": "^5.12.1"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0 || ^19.0.0"
+  },
+  "keywords": [
+    "devblocks",
+    "svg",
+    "satori",
+    "github-readme"
+  ],
+  "license": "MIT",
+  "author": "DevBlocks contributors",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

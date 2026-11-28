@@ -1,0 +1,37 @@
+{
+  "name": "@devblocks/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DevBlocks command-line interface: add components, render SVGs and sync your README locally. Ships as one bundled file with fonts and layout.wasm.",
+  "bin": {
+    "devblocks": "./dist/devblocks.mjs"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "vite build --config vite.config.ts"
+  },
+  "devDependencies": {
+    "@devblocks/core": "0.1.0",
+    "@devblocks/registry": "0.1.0",
+    "@devblocks/renderer-svg": "0.1.0"
+  },
+  "keywords": [
+    "devblocks",
+    "cli",
+    "readme"
+  ],
+  "license": "MIT",
+  "author": "DevBlocks contributors",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

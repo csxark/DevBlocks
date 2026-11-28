@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "declaration": true,
+    "declarationMap": false,
+    "sourceMap": false,
+    "rewriteRelativeImportExtensions": true,
+    "allowImportingTsExtensions": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": false,
+    "isolatedModules": true,
+    "rootDir": "${configDir}/src",
+    "outDir": "${configDir}/dist",
+    "paths": {
+      "@devblocks/core": ["./core/dist/index.d.ts"],
+      "@devblocks/registry": ["./registry/dist/index.d.ts"],
+      "@devblocks/renderer-svg": ["./renderer-svg/dist/index.d.ts"]
+    }
+  }
+}
