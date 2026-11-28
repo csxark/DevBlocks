@@ -23,8 +23,13 @@ Text in Satori SVGs is drawn as paths, so tests check SVG changes and accessible
 ## Environment
 
 - `@playwright/test` 1.59.0 with its matching Chromium build (revision 1217). Baselines were generated on Linux x64, headless Chromium, `colorScheme: dark`, `reducedMotion: reduce`, 1280×800 unless the test sets another size.
-- Pin the same Playwright version, OS image and fonts in CI (for example the `mcr.microsoft.com/playwright:v1.59.0-noble` image); a different OS renders text differently and baselines will fail.
+- The CI workflow pins `mcr.microsoft.com/playwright:v1.59.0-noble`; run screenshot comparisons there for canonical results. A different OS renders text differently. Do not update Linux baselines based on a Windows-only mismatch.
 - Thresholds: `maxDiffPixelRatio 0.01`, per-pixel `threshold 0.2`, animations disabled, caret hidden.
+- The CLI symlink-escape test runs on Linux CI. On Windows it skips only when creating the symlink returns `EPERM`; traversal and absolute-path checks still run.
+
+## CI
+
+`.github/workflows/ci.yml` runs type-checking, unit tests, production build, and the full Chromium suite in the pinned Linux Playwright image for pushes and pull requests. The screenshot baselines are compared there without automatic updates.
 
 ## Updating baselines
 
@@ -35,6 +40,6 @@ Baselines are never approved automatically.
 3. Review every changed PNG in the pull request diff; a second person approves visual changes.
 4. Commit the new PNGs together with the UI change that caused them.
 
-## Last run
+## Baseline policy
 
-All 24 Playwright tests passed in Chromium (6 behaviour, 7 responsive, 11 visual tests producing 12 screenshots) after this phase's changes. Two real defects were caught and fixed while writing them: the landing and React pages overflowed horizontally on phones.
+The latest CI run is the canonical test result. Local cross-platform differences are diagnostic only; baseline files are changed only for an intentional visual update reviewed against the canonical Linux Chromium output.

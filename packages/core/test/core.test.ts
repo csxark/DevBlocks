@@ -54,6 +54,18 @@ describe("@devblocks/core", () => {
         githubContributionCalendar: { ...calendar, weeks: [{ ...calendar.weeks[0], days: [{ date: "2025-12-28", count: 1, level: 5, weekday: 0 }] }] },
       }).ok,
     ).toBe(false);
+    expect(
+      parseProfile({
+        username: "ada",
+        githubContributionCalendar: { ...calendar, totalContributions: 2 },
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseProfile({
+        username: "ada",
+        githubContributionCalendar: { ...calendar, username: "bad--login" },
+      }).ok,
+    ).toBe(false);
   });
 
   it("flags a manifest that binds to an unknown profile field", () => {

@@ -1,0 +1,22 @@
+{
+  "name": "devblocks",
+  "compatibility_date": "2026-11-28",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "GITHUB_AUTH_STORE",
+        "class_name": "GithubAuthStore"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["GithubAuthStore"]
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

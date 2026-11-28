@@ -1,8 +1,95 @@
 import { z } from "zod";
-import type { DeveloperProfile } from "../types.ts";
+import type { ContributionCalendarSnapshot, DeveloperProfile } from "../types.ts";
 import { emptyProfile } from "./empty.ts";
 
 const s = z.string().max(2000);
+const githubUsername = z
+  .string()
+  .min(1)
+  .max(39)
+  .regex(/^(?:[a-zA-Z0-9]|[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,37}[a-zA-Z0-9])$/);
+const contributionDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const time = Date.parse(`${value}T00:00:00Z`);
+    return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+  });
+
+export const contributionCalendarSnapshotSchema: z.ZodType<ContributionCalendarSnapshot> = z
+  .object({
+    source: z.literal("github"),
+    username: githubUsername,
+    from: contributionDate,
+    to: contributionDate,
+    fetchedAt: z.string().datetime({ offset: true }),
+    status: z.enum(["fresh", "stale"]),
+    totalContributions: z.number().int().nonnegative(),
+    totalCommits: z.number().int().nonnegative(),
+    totalIssueContributions: z.number().int().nonnegative(),
+    totalPullRequestContributions: z.number().int().nonnegative(),
+    weeks: z
+      .array(
+        z.object({
+          firstDay: contributionDate,
+          days: z
+            .array(
+              z.object({
+                date: contributionDate,
+                count: z.number().int().nonnegative(),
+                level: z.union([
+                  z.literal(0),
+                  z.literal(1),
+                  z.literal(2),
+                  z.literal(3),
+                  z.literal(4),
+                ]),
+                weekday: z.number().int().min(0).max(6),
+              }),
+            )
+            .max(7),
+        }),
+      )
+      .max(54),
+  })
+  .strict()
+  .superRefine((calendar, context) => {
+    if (calendar.from > calendar.to) {
+      context.addIssue({ code: "custom", path: ["to"], message: "Calendar range is reversed." });
+    }
+
+    let previousDate = "";
+    let dailyTotal = 0;
+    for (const [weekIndex, week] of calendar.weeks.entries()) {
+      if (week.days.length > 0 && week.firstDay !== week.days[0]?.date) {
+        context.addIssue({
+          code: "custom",
+          path: ["weeks", weekIndex, "firstDay"],
+          message: "Calendar week start does not match its first day.",
+        });
+      }
+      for (const [dayIndex, day] of week.days.entries()) {
+        const time = Date.parse(`${day.date}T00:00:00Z`);
+        if (day.date <= previousDate || new Date(time).getUTCDay() !== day.weekday) {
+          context.addIssue({
+            code: "custom",
+            path: ["weeks", weekIndex, "days", dayIndex],
+            message: "Calendar days must be ordered and match their weekday.",
+          });
+        }
+        previousDate = day.date;
+        dailyTotal += day.count;
+      }
+    }
+    if (dailyTotal !== calendar.totalContributions) {
+      context.addIssue({
+        code: "custom",
+        path: ["totalContributions"],
+        message: "Daily contribution counts do not match the calendar total.",
+      });
+    }
+  });
+
 export const profileSchema = z
   .object({
     displayName: s,
@@ -44,43 +131,7 @@ export const profileSchema = z
         publicGists: z.number().int().nonnegative().optional(),
       })
       .optional(),
-    githubContributionCalendar: z
-      .object({
-        source: z.literal("github"),
-        username: s.max(39),
-        from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-        to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-        fetchedAt: z.string().datetime({ offset: true }),
-        status: z.enum(["fresh", "stale"]),
-        totalContributions: z.number().int().nonnegative(),
-        totalCommits: z.number().int().nonnegative(),
-        totalIssueContributions: z.number().int().nonnegative(),
-        totalPullRequestContributions: z.number().int().nonnegative(),
-        weeks: z
-          .array(
-            z.object({
-              firstDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-              days: z
-                .array(
-                  z.object({
-                    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-                    count: z.number().int().nonnegative(),
-                    level: z.union([
-                      z.literal(0),
-                      z.literal(1),
-                      z.literal(2),
-                      z.literal(3),
-                      z.literal(4),
-                    ]),
-                    weekday: z.number().int().min(0).max(6),
-                  }),
-                )
-                .max(7),
-            }),
-          )
-          .max(54),
-      })
-      .optional(),
+    githubContributionCalendar: contributionCalendarSnapshotSchema.optional(),
     githubFieldSources: z
       .object({
         displayName: z

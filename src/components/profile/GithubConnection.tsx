@@ -20,7 +20,22 @@ import { useProfile, setProfile } from "@/profile/store";
 
 const STORAGE_KEY = "devblocks.github.snapshot.v1";
 const FIELD_SELECTION_KEY = "devblocks.github.fields.v1";
-type ContributionAuthStatus = { enabled: boolean; connected: boolean; username?: string | undefined };
+type ContributionAuthStatus = {
+  availability: "unconfigured" | "configured" | "temporarily-unavailable" | "invalid";
+  enabled: boolean;
+  connected: boolean;
+  username?: string | undefined;
+};
+function isContributionAvailability(
+  value: unknown,
+): value is ContributionAuthStatus["availability"] {
+  return (
+    value === "unconfigured" ||
+    value === "configured" ||
+    value === "temporarily-unavailable" ||
+    value === "invalid"
+  );
+}
 let provider: GithubProvider | undefined;
 const getProvider = () => {
   if (!provider) provider = createGithubRestProvider();
@@ -63,9 +78,7 @@ function readSnapshot(): GithubSnapshot | null {
     return {
       ...parsed.data,
       ...(snapshotStale ? { status: "stale" as const } : {}),
-      ...(calendarStale
-        ? { contributionCalendar: { ...calendar, status: "stale" as const } }
-        : {}),
+      ...(calendarStale ? { contributionCalendar: { ...calendar, status: "stale" as const } } : {}),
     };
   } catch {
     return null;
@@ -102,13 +115,15 @@ export function GithubConnection() {
     () => snapshot?.rateLimit,
   );
   const [contributionAuth, setContributionAuth] = useState<ContributionAuthStatus>({
+    availability: "unconfigured",
     enabled: false,
     connected: false,
   });
   const [contributionAuthMessage, setContributionAuthMessage] = useState("");
-  const [contributionCalendar, setContributionCalendar] = useState<GithubContributionCalendar | null>(
-    () => profile.githubContributionCalendar ?? snapshot?.contributionCalendar ?? null,
-  );
+  const [contributionCalendar, setContributionCalendar] =
+    useState<GithubContributionCalendar | null>(
+      () => profile.githubContributionCalendar ?? snapshot?.contributionCalendar ?? null,
+    );
   const [contributionRateLimit, setContributionRateLimit] = useState<GithubRateLimit | undefined>();
   const [contributionLoading, setContributionLoading] = useState(false);
   const [contributionError, setContributionError] = useState("");
@@ -132,7 +147,10 @@ export function GithubConnection() {
       const result =
         body && typeof body === "object" ? (body as Record<string, unknown>) : undefined;
       if (!response.ok) {
-        const detail = typeof result?.["error"] === "string" ? result["error"] : "Contribution data could not be loaded.";
+        const detail =
+          typeof result?.["error"] === "string"
+            ? result["error"]
+            : "Contribution data could not be loaded.";
         throw new Error(detail);
       }
       const parsed = githubContributionCalendarSchema.safeParse(result?.["calendar"]);
@@ -156,7 +174,9 @@ export function GithubConnection() {
         }
       }
     } catch (error) {
-      setContributionError(error instanceof Error ? error.message : "Contribution data could not be loaded.");
+      setContributionError(
+        error instanceof Error ? error.message : "Contribution data could not be loaded.",
+      );
     } finally {
       setContributionLoading(false);
     }
@@ -193,11 +213,27 @@ export function GithubConnection() {
         method: "POST",
         credentials: "same-origin",
       });
-      if (!response.ok) throw new Error("GitHub authorization could not be disconnected.");
+      const result: unknown = await response.json();
+      const details =
+        result && typeof result === "object" ? (result as Record<string, unknown>) : undefined;
+      if (!response.ok || details?.["disconnected"] !== true)
+        throw new Error(
+          typeof details?.["error"] === "string"
+            ? details["error"]
+            : "GitHub authorization could not be disconnected.",
+        );
       setContributionAuth((current) => ({ ...current, connected: false, username: undefined }));
-      setContributionAuthMessage("GitHub authorization removed from this browser. Imported calendar data remains in your profile.");
+      setContributionAuthMessage(
+        details["revoked"] === true
+          ? "GitHub authorization disconnected and revoked. Imported calendar data remains in your profile."
+          : typeof details["message"] === "string"
+            ? details["message"]
+            : "GitHub authorization removed from this browser. Imported calendar data remains in your profile.",
+      );
     } catch (error) {
-      setContributionAuthMessage(error instanceof Error ? error.message : "GitHub authorization could not be disconnected.");
+      setContributionAuthMessage(
+        error instanceof Error ? error.message : "GitHub authorization could not be disconnected.",
+      );
     }
   };
 
@@ -207,12 +243,19 @@ export function GithubConnection() {
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not check GitHub authorization status.");
         const data: unknown = await response.json();
-        if (!data || typeof data !== "object") throw new Error("Invalid authorization status response.");
+        if (!data || typeof data !== "object")
+          throw new Error("Invalid authorization status response.");
         const value = data as Record<string, unknown>;
-        if (typeof value["enabled"] !== "boolean" || typeof value["connected"] !== "boolean")
+        const availability = value["availability"];
+        if (
+          !isContributionAvailability(availability) ||
+          typeof value["enabled"] !== "boolean" ||
+          typeof value["connected"] !== "boolean"
+        )
           throw new Error("Invalid authorization status response.");
         if (active) {
           setContributionAuth({
+            availability,
             enabled: value["enabled"],
             connected: value["connected"],
             ...(typeof value["username"] === "string" ? { username: value["username"] } : {}),
@@ -231,7 +274,7 @@ export function GithubConnection() {
         authResult === "connected"
           ? "GitHub is connected. Load the contribution calendar when you are ready."
           : authResult === "unavailable"
-            ? "GitHub contribution authorization is not configured on this server."
+            ? "GitHub contribution authorization is temporarily unavailable on this server."
             : "GitHub authorization did not complete.",
       );
       window.history.replaceState({}, "", `${window.location.pathname}${window.location.hash}`);
@@ -580,10 +623,13 @@ export function GithubConnection() {
           GitHub GraphQL is separate from public REST data. Only your public calendar is requested;
           public events are not used to estimate contributions.
         </p>
-        {!contributionAuth.enabled ? (
+        {contributionAuth.availability !== "configured" || !contributionAuth.enabled ? (
           <p role="status" className="mt-2 text-sm text-muted-foreground">
-            Authorization is disabled until the server is configured with a GitHub App client ID,
-            client secret, callback URL, and session encryption secret.
+            {contributionAuth.availability === "unconfigured"
+              ? "Authorization is disabled until the server is configured with a GitHub App client ID, client secret, callback URL, and session encryption secret."
+              : contributionAuth.availability === "invalid"
+                ? "GitHub authorization configuration is invalid. Check the server bindings and registered callback URL."
+                : "GitHub authorization is temporarily unavailable. Try again later."}
           </p>
         ) : !contributionAuth.connected ? (
           <Button
@@ -591,7 +637,7 @@ export function GithubConnection() {
             className="mt-3 h-9"
             onClick={() => window.location.assign("/api/github/auth/start")}
           >
-            Authorize GitHub for contribution data
+            Connect contribution calendar
           </Button>
         ) : (
           <div className="mt-3 flex flex-wrap items-center gap-2">

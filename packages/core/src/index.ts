@@ -6,10 +6,24 @@ export type * from "./types.ts";
 export { str, num, bool, list, hash, formatCount } from "./config.ts";
 export { themes, getTheme, defaultThemeId } from "./themes.ts";
 export { emptyProfile } from "./profile/empty.ts";
-export { profileSchema, parseProfile, parseProfileJson, serializeProfile, type ParseResult } from "./profile/schema.ts";
+export {
+  contributionCalendarSnapshotSchema,
+  profileSchema,
+  parseProfile,
+  parseProfileJson,
+  serializeProfile,
+  type ParseResult,
+} from "./profile/schema.ts";
 export { resolveConfig, isOverridden } from "./profile/resolve.ts";
 export { PROFILE_FIELDS, isProfileField, readProfileField } from "./profile/fields.ts";
-export { validateValue, validateConfig, validateComponent, isValidUrl, type ValidationIssue, type Severity } from "./validate.ts";
+export {
+  validateValue,
+  validateConfig,
+  validateComponent,
+  isValidUrl,
+  type ValidationIssue,
+  type Severity,
+} from "./validate.ts";
 export { summarize, expandTemplate } from "./summary.ts";
 export { renderMarkdown, altText, svgFilename } from "./exports/markdown.ts";
 export { renderReact, propToJsx, pascal } from "./exports/react-code.ts";

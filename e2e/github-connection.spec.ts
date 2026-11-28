@@ -141,23 +141,41 @@ test("identifies rate-limited public requests", async ({ page }) => {
   await expect(page.getByText(/Rate limit remaining: 0/)).toBeVisible();
 });
 
-test("keeps GraphQL contribution authorization disabled until the server is configured", async ({
+test("keeps GraphQL contribution authorization unavailable when the server is unconfigured", async ({
   page,
 }) => {
   await page.route("**/api/github/auth/status", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ enabled: false, connected: false }),
+      body: JSON.stringify({ availability: "unconfigured", enabled: false, connected: false }),
     }),
   );
   await open(page, "/profile");
   await expect(
     page.getByText(/Authorization is disabled until the server is configured/),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Authorize GitHub for contribution data/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Connect contribution calendar/ })).toHaveCount(0);
+});
+
+test("distinguishes invalid and temporarily unavailable calendar authorization", async ({
+  page,
+}) => {
+  let availability: "invalid" | "temporarily-unavailable" = "invalid";
+  await page.route("**/api/github/auth/status", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ availability, enabled: false, connected: false }),
+    }),
+  );
+  await open(page, "/profile");
+  await expect(page.getByText(/configuration is invalid/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Connect contribution calendar/ })).toHaveCount(0);
+
+  availability = "temporarily-unavailable";
+  await page.reload();
+  await expect(page.getByText(/temporarily unavailable/)).toBeVisible();
 });
 
 test("loads and explicitly imports a normalized GraphQL contribution calendar", async ({
@@ -177,7 +195,7 @@ test("loads and explicitly imports a normalized GraphQL contribution calendar", 
     weeks: [
       {
         firstDay: "2025-12-28",
-        days: [{ date: "2025-12-28", count: 1, level: 2, weekday: 0 }],
+        days: [{ date: "2025-12-28", count: 8, level: 4, weekday: 0 }],
       },
     ],
   };
@@ -185,7 +203,12 @@ test("loads and explicitly imports a normalized GraphQL contribution calendar", 
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ enabled: true, connected: true, username: "octocat" }),
+      body: JSON.stringify({
+        availability: "configured",
+        enabled: true,
+        connected: true,
+        username: "octocat",
+      }),
     }),
   );
   await page.route("**/api/github/contributions", (route) =>

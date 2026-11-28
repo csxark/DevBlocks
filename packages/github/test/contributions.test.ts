@@ -18,7 +18,7 @@ const payload = {
               contributionDays: [
                 {
                   date: "2026-01-04",
-                  contributionCount: 2,
+                  contributionCount: 3,
                   contributionLevel: "SECOND_QUARTILE",
                   weekday: 0,
                 },
@@ -78,7 +78,7 @@ describe("GitHub GraphQL contribution provider", () => {
       totalCommits: 2,
       totalIssueContributions: 1,
       totalPullRequestContributions: 0,
-      weeks: [{ days: [{ count: 2, level: 2, weekday: 0 }] }],
+      weeks: [{ days: [{ count: 3, level: 2, weekday: 0 }] }],
     });
     expect(githubContributionCalendarSchema.safeParse(result.calendar).success).toBe(true);
     expect(result.rateLimit.remaining).toBe(4999);
@@ -98,6 +98,49 @@ describe("GitHub GraphQL contribution provider", () => {
       name: "GithubContributionError",
       status: 403,
     });
+  });
+
+  it("rejects contribution totals that do not match the ordered daily calendar", async () => {
+    const inconsistent = structuredClone(payload);
+    inconsistent.data.user.contributionsCollection.contributionCalendar.totalContributions = 4;
+    const provider = createGithubGraphqlContributionProvider({
+      token: "server-token",
+      fetch: (async () => response(inconsistent)) as typeof fetch,
+    });
+
+    await expect(provider.getContributionCalendar("octocat")).rejects.toThrow(
+      "internally inconsistent contribution calendar",
+    );
+  });
+
+  it("rejects out-of-order days and weekday mismatches", async () => {
+    const outOfOrder = structuredClone(payload);
+    outOfOrder.data.user.contributionsCollection.contributionCalendar.weeks[0]!.contributionDays = [
+      {
+        date: "2026-01-05",
+        contributionCount: 1,
+        contributionLevel: "FIRST_QUARTILE",
+        weekday: 1,
+      },
+      {
+        date: "2026-01-04",
+        contributionCount: 2,
+        contributionLevel: "SECOND_QUARTILE",
+        weekday: 0,
+      },
+    ];
+    const wrongWeekday = structuredClone(payload);
+    wrongWeekday.data.user.contributionsCollection.contributionCalendar.weeks[0]!.contributionDays[0]!.weekday = 1;
+
+    for (const invalid of [outOfOrder, wrongWeekday]) {
+      const provider = createGithubGraphqlContributionProvider({
+        token: "server-token",
+        fetch: (async () => response(invalid)) as typeof fetch,
+      });
+      await expect(provider.getContributionCalendar("octocat")).rejects.toThrow(
+        "internally inconsistent contribution calendar",
+      );
+    }
   });
 
   it("serves stale data while revalidating and surfaces errors after expiry", async () => {

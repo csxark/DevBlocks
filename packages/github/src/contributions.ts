@@ -1,5 +1,8 @@
 import { z } from "zod";
-import type { ContributionCalendarSnapshot } from "@devblocks/core";
+import {
+  contributionCalendarSnapshotSchema,
+  type ContributionCalendarSnapshot,
+} from "@devblocks/core";
 
 export const GITHUB_CONTRIBUTION_CACHE_TTL_MS = 6 * 60 * 60_000;
 export const GITHUB_CONTRIBUTION_CACHE_STALE_MS = 7 * 24 * 60 * 60_000;
@@ -25,43 +28,7 @@ const levelValues = {
   FOURTH_QUARTILE: 4,
 } as const;
 
-export const githubContributionCalendarSchema: z.ZodType<ContributionCalendarSnapshot> = z
-  .object({
-    source: z.literal("github"),
-    username: usernameSchema,
-    from: dateSchema,
-    to: dateSchema,
-    fetchedAt: z.string().datetime({ offset: true }),
-    status: z.enum(["fresh", "stale"]),
-    totalContributions: z.number().int().nonnegative(),
-    totalCommits: z.number().int().nonnegative(),
-    totalIssueContributions: z.number().int().nonnegative(),
-    totalPullRequestContributions: z.number().int().nonnegative(),
-    weeks: z
-      .array(
-        z.object({
-          firstDay: dateSchema,
-          days: z
-            .array(
-              z.object({
-                date: dateSchema,
-                count: z.number().int().nonnegative(),
-                level: z.union([
-                  z.literal(0),
-                  z.literal(1),
-                  z.literal(2),
-                  z.literal(3),
-                  z.literal(4),
-                ]),
-                weekday: z.number().int().min(0).max(6),
-              }),
-            )
-            .max(7),
-        }),
-      )
-      .max(54),
-  })
-  .strict();
+export const githubContributionCalendarSchema = contributionCalendarSnapshotSchema;
 
 export type GithubContributionCalendar = ContributionCalendarSnapshot;
 export type GithubContributionRateLimit = {
@@ -329,7 +296,7 @@ export function createGithubGraphqlContributionProvider(
       }
       const collection = user.contributionsCollection;
       const fetchedAt = new Date(now()).toISOString();
-      const calendar = githubContributionCalendarSchema.parse({
+      const calendarResult = githubContributionCalendarSchema.safeParse({
         source: "github",
         username: user.login,
         ...range,
@@ -349,6 +316,21 @@ export function createGithubGraphqlContributionProvider(
           })),
         })),
       });
+      if (!calendarResult.success) {
+        const integrityFailure = calendarResult.error.issues.some(
+          (issue) =>
+            issue.message.includes("Calendar") ||
+            issue.message.includes("contribution counts do not match"),
+        );
+        throw new GithubContributionError(
+          integrityFailure
+            ? "GitHub returned an internally inconsistent contribution calendar."
+            : "GitHub returned an unexpected contribution response.",
+          response.status,
+          rateLimit,
+        );
+      }
+      const calendar = calendarResult.data;
       const currentRateLimit: GithubContributionRateLimit = {
         ...rateLimit,
         ...(parsed.data.data?.rateLimit?.limit !== undefined

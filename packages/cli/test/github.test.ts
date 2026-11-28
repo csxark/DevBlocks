@@ -88,7 +88,10 @@ describe("explicit GitHub CLI fetch", () => {
         weeks: [
           {
             firstDay: "2025-12-28",
-            days: [{ date: "2025-12-28", count: 2, level: 2, weekday: 0 }],
+            days: [
+              { date: "2025-12-28", count: 2, level: 2, weekday: 0 },
+              { date: "2025-12-29", count: 10, level: 4, weekday: 1 },
+            ],
           },
         ],
       };

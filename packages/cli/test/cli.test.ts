@@ -227,19 +227,35 @@ describe("build", () => {
     expect(await readdir(path.join(dir, "assets/devblocks"))).toEqual([]);
   });
 
-  it("refuses output paths that escape the project, including via symlinks", async () => {
+  it("refuses output paths that escape the project", async () => {
     const dir = await ready();
     const f = path.join(dir, "devblocks.config.json");
     const c = await readJson(f);
     for (const bad of ["../escape", "/etc/devblocks", "C:\\\\temp", "assets/../../x"]) {
-      c.output.directory = bad; await writeFile(f, JSON.stringify(c));
+      c.output.directory = bad;
+      await writeFile(f, JSON.stringify(c));
       expect((await cli(dir, ["build"])).code, bad).toBe(1);
     }
+  });
+
+  it("refuses output paths that escape via symlinks", async ({ skip }) => {
+    const dir = await ready();
+    const f = path.join(dir, "devblocks.config.json");
+    const c = await readJson(f);
     const outside = await project();
-    await symlink(outside, path.join(dir, "linked"));
-    c.output.directory = "./linked/devblocks"; await writeFile(f, JSON.stringify(c));
+    try {
+      await symlink(outside, path.join(dir, "linked"));
+    } catch (error) {
+      if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") {
+        skip("Creating symlinks is not permitted for this Windows account.");
+      }
+      throw error;
+    }
+    c.output.directory = "./linked/devblocks";
+    await writeFile(f, JSON.stringify(c));
     const r = await cli(dir, ["build"]);
-    expect(r.code).toBe(1); expect(r.err).toContain("symlink");
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("symlink");
     expect(await readdir(outside)).toEqual([]);
   });
 
