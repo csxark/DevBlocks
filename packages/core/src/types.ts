@@ -103,6 +103,7 @@ export interface ThemeDefinition {
 export interface RenderProps {
   config: ComponentConfiguration;
   theme: ThemeDefinition;
+  profile?: DeveloperProfile;
 }
 
 export interface PreviewMetadata {
@@ -159,6 +160,22 @@ export interface GithubProfileStats {
   following?: number;
   publicGists?: number;
 }
+export interface ContributionCalendarSnapshot {
+  source: "github";
+  username: string;
+  from: string;
+  to: string;
+  fetchedAt: string;
+  status: "fresh" | "stale";
+  totalContributions: number;
+  totalCommits: number;
+  totalIssueContributions: number;
+  totalPullRequestContributions: number;
+  weeks: {
+    firstDay: string;
+    days: { date: string; count: number; level: 0 | 1 | 2 | 3 | 4; weekday: number }[];
+  }[];
+}
 
 export type SynchronizedProfileField = "displayName" | "bio" | "githubUrl" | "blogUrl" | "avatarUrl";
 export type ProfileDataSource = "manual" | "github" | "local-snapshot" | "sample" | "community" | "default";
@@ -182,6 +199,7 @@ export interface DeveloperProfile {
   experience: ProfileExperience[];
   contributions: ProfileContribution[];
   githubStats?: GithubProfileStats;
+  githubContributionCalendar?: ContributionCalendarSnapshot;
   githubFieldSources?: Partial<Record<SynchronizedProfileField, ProfileValueProvenance>>;
 }
 

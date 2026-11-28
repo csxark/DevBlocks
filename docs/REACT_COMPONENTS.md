@@ -76,7 +76,7 @@ Highlight a repository with description, stack and stars.
 
 ## ContributionTimeline
 
-A contribution heatmap. Uses a generated sample pattern until GitHub data is connected.
+A contribution heatmap. Uses an explicitly imported `profile.githubContributionCalendar` when its username matches; otherwise it renders a labelled sample pattern. The calendar is never inferred from REST events.
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |

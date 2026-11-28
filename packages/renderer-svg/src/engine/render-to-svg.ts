@@ -11,7 +11,7 @@ import { validateSvg } from "./svg-validator.ts";
 import { toSvgTheme } from "./theme-adapter.ts";
 
 /** Bump when the engine's shared output changes (fonts, post-processing). Part of every cache key. */
-export const RENDERER_VERSION = "2a.1";
+export const RENDERER_VERSION = "2a.2";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -51,32 +51,86 @@ export const svgCacheSize = () => cache.size;
  * The rendering contract: component id (or slug) + block configuration + profile + theme → validated SVG.
  * `configuration` may hold overrides only; defaults and profile bindings are applied here.
  */
-export async function renderToSvg(componentId: string, configuration: ComponentConfiguration, profile: DeveloperProfile, theme: ThemeDefinition): Promise<SvgRenderResult> {
+export async function renderToSvg(
+  componentId: string,
+  configuration: ComponentConfiguration,
+  profile: DeveloperProfile,
+  theme: ThemeDefinition,
+): Promise<SvgRenderResult> {
   const component = findComponent(componentId);
   const renderer = component && svgRenderers.get(component.meta.id);
   if (!component || !renderer) throw new UnknownComponentError(componentId);
 
-  const { config, issues } = sanitizeConfig(component, resolveConfig(component, configuration, profile));
-  const text = Object.values(config).flatMap((v) => (Array.isArray(v) ? v : typeof v === "string" ? [v] : [])).join("\n");
+  const { config, issues } = sanitizeConfig(
+    component,
+    resolveConfig(component, configuration, profile),
+  );
+  const text = Object.values(config)
+    .flatMap((v) => (Array.isArray(v) ? v : typeof v === "string" ? [v] : []))
+    .join("\n");
   const coverage = analyzeCoverage(text, { emoji: !!getEmojiProvider() });
-  const extra = coverage.packs.length > 1 || coverage.emoji.length ? { packs: coverage.packs, emoji: coverage.emoji.length > 0 } : {};
-  const key = configHash({ v: RENDERER_VERSION, rv: renderer.version, id: component.meta.id, config, theme, ...extra });
+  const extra =
+    coverage.packs.length > 1 || coverage.emoji.length
+      ? { packs: coverage.packs, emoji: coverage.emoji.length > 0 }
+      : {};
+  const contributionCalendar =
+    component.meta.slug === "contribution-timeline"
+      ? profile.githubContributionCalendar
+      : undefined;
+  const key = configHash({
+    v: RENDERER_VERSION,
+    rv: renderer.version,
+    id: component.meta.id,
+    config,
+    theme,
+    contributionCalendar,
+    ...extra,
+  });
   const hit = cache.get(key);
   if (hit) return hit;
 
   const accent = renderer.accent?.(config);
   const svgTheme = toSvgTheme(theme, accent);
   const width = renderer.width(config);
-  const raw = await satoriRender(renderer.render({ config, theme: svgTheme }), width, coverage.packs);
+  const raw = await satoriRender(
+    renderer.render({
+      config,
+      theme: svgTheme,
+      ...(component.meta.slug === "contribution-timeline" ? { profile } : {}),
+    }),
+    width,
+    coverage.packs,
+  );
 
-  const alt = altText(component, config);
-  const svg = raw.replace(/^<svg([^>]*)>/, `<svg$1 role="img" aria-label="${esc(alt)}"><title>${esc(alt)}</title>`);
+  const calendar =
+    contributionCalendar?.username.toLowerCase() === String(config["username"] ?? "").toLowerCase()
+      ? contributionCalendar
+      : undefined;
+  const alt =
+    component.meta.slug === "contribution-timeline" && calendar
+      ? `${String(config["username"] ?? "Developer")} GitHub contribution calendar for the last ${String(config["weeks"] ?? 26)} weeks: ${calendar.totalContributions} contributions, ${calendar.status} data retrieved ${calendar.fetchedAt}.`
+      : altText(component, config);
+  const svg = raw.replace(
+    /^<svg([^>]*)>/,
+    `<svg$1 role="img" aria-label="${esc(alt)}"><title>${esc(alt)}</title>`,
+  );
   const check = validateSvg(svg);
   if (!check.valid) throw new UnsafeSvgError(check.errors);
 
   const result: SvgRenderResult = {
-    svg, componentId: component.meta.id, width: check.width, height: check.height, viewBox: check.viewBox, theme: theme.id,
-    metadata: { engine: "satori", rendererVersion: RENDERER_VERSION, componentVersion: renderer.version, hash: key, alt },
+    svg,
+    componentId: component.meta.id,
+    width: check.width,
+    height: check.height,
+    viewBox: check.viewBox,
+    theme: theme.id,
+    metadata: {
+      engine: "satori",
+      rendererVersion: RENDERER_VERSION,
+      componentVersion: renderer.version,
+      hash: key,
+      alt,
+    },
     fonts: coverage,
     validation: { valid: issues.every((i) => i.severity !== "error"), svgErrors: [], issues },
   };

@@ -55,14 +55,35 @@ export interface DevBlockProps extends BlockBaseProps {
  * Renders any built-in component from its slug and a configuration object — the same shape the
  * playground and CLI store. The named components (ProfileHero, …) are typed wrappers around this.
  */
-export function DevBlock({ slug, config = {}, theme, profile, className, style, id, "aria-label": ariaLabel, landmark = true }: DevBlockProps) {
+export function DevBlock({
+  slug,
+  config = {},
+  theme,
+  profile,
+  className,
+  style,
+  id,
+  "aria-label": ariaLabel,
+  landmark = true,
+}: DevBlockProps) {
   const manifest = getComponent(slug);
   const View = blockViews[slug];
   if (!manifest || !View) return null;
   const t = resolveTheme(theme);
-  const resolved = resolveConfig(manifest, config, { ...emptyProfile, ...profile });
+  const resolvedProfile = { ...emptyProfile, ...profile };
+  const resolved = resolveConfig(manifest, config, resolvedProfile);
   const s = summarize(manifest, resolved);
-  const label = ariaLabel ?? ([s.title, s.subtitle].filter(Boolean).join(" — ") || manifest.preview.alt);
+  const calendar =
+    slug === "contribution-timeline" &&
+    resolvedProfile.githubContributionCalendar?.username.toLowerCase() ===
+      String(resolved["username"] ?? "").toLowerCase()
+      ? resolvedProfile.githubContributionCalendar
+      : undefined;
+  const label =
+    ariaLabel ??
+    (calendar
+      ? `${String(resolved["username"] ?? "Developer")} GitHub contribution calendar: ${calendar.totalContributions} contributions, ${calendar.status} data retrieved ${calendar.fetchedAt}.`
+      : [s.title, s.subtitle].filter(Boolean).join(" — ") || manifest.preview.alt);
   const Root = landmark ? "section" : "div";
   return (
     <Root
@@ -70,9 +91,17 @@ export function DevBlock({ slug, config = {}, theme, profile, className, style, 
       {...(landmark ? { "aria-label": label } : {})}
       className={["db-block", `db-${slug}`, className].filter(Boolean).join(" ")}
       data-theme={t.id}
-      style={{ ...themeVars(t), width: "100%", minWidth: 0, maxWidth: manifest.preview.width, ...style } as CSSProperties}
+      style={
+        {
+          ...themeVars(t),
+          width: "100%",
+          minWidth: 0,
+          maxWidth: manifest.preview.width,
+          ...style,
+        } as CSSProperties
+      }
     >
-      <View config={resolved} theme={t} />
+      <View config={resolved} theme={t} profile={resolvedProfile} />
     </Root>
   );
 }

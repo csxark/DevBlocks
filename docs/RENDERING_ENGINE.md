@@ -108,7 +108,7 @@ Coverage is validated, not assumed: `test/font-coverage.test.ts` parses each WOF
 
 ## Determinism and caching
 
-No randomness, timestamps or remote data. Contribution cells come from a hash of the username (labelled “sample pattern”). Satori ids are fixed per render. The engine caches results (LRU, 200) under `hash(rendererVersion, componentVersion, componentId, resolved config, full theme)`, so any change to properties, profile data, theme tokens or renderer version produces a new key. The browser client also caches in-flight requests by request hash.
+No randomness or remote fetching. Without an imported calendar, contribution cells come from a hash of the username and are labelled “sample pattern.” An imported normalized calendar is rendered offline, mapped to the selected theme, and its freshness is shown. Satori ids are fixed per render. The engine caches results (LRU, 200) under `hash(rendererVersion, componentVersion, componentId, resolved config, full theme, relevant contribution calendar)`. The browser client also caches in-flight requests by request hash.
 
 ## Playground integration
 
@@ -124,7 +124,7 @@ No randomness, timestamps or remote data. Contribution cells come from a hash of
 
 ## Not yet implemented
 
-- Live GitHub data: stats, stars and contribution cells remain labelled sample data.
+- GitHub profile statistics and project metadata may be rendered from an imported snapshot. Contribution cells remain a labelled sample unless a matching GraphQL calendar snapshot is explicitly imported.
 - Remote avatars in SVGs (initials are shown instead).
 - Bundled CJK or emoji fonts (supported through custom packs/providers, not shipped).
 - Animation in SVG (the terminal cursor is static).

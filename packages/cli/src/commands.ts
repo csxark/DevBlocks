@@ -255,6 +255,18 @@ export function resolveGithubSnapshotProfile(profile: DeveloperProfile, snapshot
   const age = now - Date.parse(snapshot.fetchedAt);
   const status = snapshot.status === "stale" || age < 0 || age >= GITHUB_CACHE_TTL_MS ? "stale" : "fresh";
   const next = { ...profile };
+  if (snapshot.contributionCalendar) {
+    const calendarAge = now - Date.parse(snapshot.contributionCalendar.fetchedAt);
+    next.githubContributionCalendar = {
+      ...snapshot.contributionCalendar,
+      status:
+        snapshot.contributionCalendar.status === "stale" ||
+        calendarAge < 0 ||
+        calendarAge >= 6 * 60 * 60_000
+          ? "stale"
+          : "fresh",
+    };
+  }
   const sources = { ...profile.githubFieldSources };
   const importField = <K extends "displayName" | "bio" | "githubUrl" | "blogUrl" | "avatarUrl">(field: K, value: string | undefined) => {
     if (!value || (profile[field] && profile.githubFieldSources?.[field]?.source !== "github")) return;
@@ -428,46 +440,118 @@ export async function sync(ctx: Ctx, o: { check: boolean; heading?: string }): P
 const GITHUB_SNAPSHOT_FILE = ".devblocks/data/github-profile.json";
 
 /** Explicit network operation. Ordinary init/build/validate/sync paths never call GitHub. */
-export async function fetchGithubProfile(ctx: Ctx, o: { username?: string; limit: number; refresh: boolean }): Promise<number> {
+export async function fetchGithubProfile(
+  ctx: Ctx,
+  o: { username?: string; limit: number; refresh: boolean },
+): Promise<number> {
   const root = path.resolve(ctx.opts.cwd);
   const loaded = await loadProject(root);
-  if (!loaded.ok) { loaded.errors.forEach((e) => ctx.r.error(e)); return 1; }
+  if (!loaded.ok) {
+    loaded.errors.forEach((e) => ctx.r.error(e));
+    return 1;
+  }
   const username = (o.username ?? loaded.project.profile.username).replace(/^@/, "").trim();
-  if (!username) { ctx.r.error("Provide --username or set a GitHub username in the project profile."); return 1; }
-  if (!Number.isInteger(o.limit) || o.limit < 1 || o.limit > 500) { ctx.r.error("--limit must be a whole number from 1 to 500."); return 1; }
+  if (!username) {
+    ctx.r.error("Provide --username or set a GitHub username in the project profile.");
+    return 1;
+  }
+  if (!Number.isInteger(o.limit) || o.limit < 1 || o.limit > 500) {
+    ctx.r.error("--limit must be a whole number from 1 to 500.");
+    return 1;
+  }
   try {
     const target = await resolveInside(root, GITHUB_SNAPSHOT_FILE, "GitHub snapshot");
-    if (!o.refresh) {
-      const saved = await readSmallText(target, 2_000_000);
-      if (saved !== null) {
-        let parsedJson: unknown;
-        try { parsedJson = JSON.parse(saved); } catch { throw new Error("Stored GitHub snapshot is malformed; pass --refresh to replace it."); }
-        const parsed = githubSnapshotSchema.safeParse(parsedJson);
-        if (!parsed.success) throw new Error("Stored GitHub snapshot is invalid; pass --refresh to replace it.");
+    let existingSnapshot: GithubSnapshot | undefined;
+    const saved = await readSmallText(target, 2_000_000);
+    if (saved !== null) {
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(saved);
+      } catch {
+        if (!o.refresh) {
+          throw new Error("Stored GitHub snapshot is malformed; pass --refresh to replace it.");
+        }
+        parsedJson = undefined;
+      }
+      const parsed = githubSnapshotSchema.safeParse(parsedJson);
+      if (!parsed.success && !o.refresh) {
+        throw new Error("Stored GitHub snapshot is invalid; pass --refresh to replace it.");
+      }
+      if (parsed.success) {
         const snapshot = parsed.data;
-        const enoughRepositories = snapshot.repositories.length >= o.limit ||
-          (snapshot.profile.publicRepositories !== undefined && snapshot.profile.publicRepositories <= snapshot.repositories.length);
-        if (snapshot.username.toLowerCase() === username.toLowerCase() && snapshot.status === "fresh" &&
-          Date.now() - Date.parse(snapshot.fetchedAt) < GITHUB_CACHE_TTL_MS && enoughRepositories) {
-          ctx.r.success(`Using fresh cached GitHub data from ${snapshot.fetchedAt}.`);
-          ctx.r.json({ ok: true, cached: true, snapshot: GITHUB_SNAPSHOT_FILE, username, fetchedAt: snapshot.fetchedAt, repositories: snapshot.repositories.length, cache: "fresh", rateLimit: snapshot.rateLimit });
-          return 0;
+        if (snapshot.username.toLowerCase() === username.toLowerCase()) {
+          existingSnapshot = snapshot;
+        }
+        if (!o.refresh) {
+          const enoughRepositories =
+            snapshot.repositories.length >= o.limit ||
+            (snapshot.profile.publicRepositories !== undefined &&
+              snapshot.profile.publicRepositories <= snapshot.repositories.length);
+          if (
+            snapshot.username.toLowerCase() === username.toLowerCase() &&
+            snapshot.status === "fresh" &&
+            Date.now() - Date.parse(snapshot.fetchedAt) < GITHUB_CACHE_TTL_MS &&
+            enoughRepositories
+          ) {
+            ctx.r.success(`Using fresh cached GitHub data from ${snapshot.fetchedAt}.`);
+            ctx.r.json({
+              ok: true,
+              cached: true,
+              snapshot: GITHUB_SNAPSHOT_FILE,
+              username,
+              fetchedAt: snapshot.fetchedAt,
+              repositories: snapshot.repositories.length,
+              cache: "fresh",
+              rateLimit: snapshot.rateLimit,
+            });
+            return 0;
+          }
         }
       }
     }
     const provider = createGithubRestProvider();
     ctx.r.step(`Fetching public GitHub profile for ${username}`);
     const profile = await provider.getUserProfile(username, { refresh: o.refresh });
-    const repos = await provider.getRepositories(username, { maxResults: Math.max(0, Math.min(o.limit, 500)), sort: "updated", ownership: "owner", refresh: o.refresh });
-    const snapshot = makeGithubSnapshot(profile.data, repos.data, profile.fetchedAt, provider.getRateLimitStatus(), profile.cache === "stale" || repos.cache === "stale" ? "stale" : "fresh");
+    const repos = await provider.getRepositories(username, {
+      maxResults: Math.max(0, Math.min(o.limit, 500)),
+      sort: "updated",
+      ownership: "owner",
+      refresh: o.refresh,
+    });
+    const snapshot = makeGithubSnapshot(
+      profile.data,
+      repos.data,
+      profile.fetchedAt,
+      provider.getRateLimitStatus(),
+      profile.cache === "stale" || repos.cache === "stale" ? "stale" : "fresh",
+      existingSnapshot?.contributionCalendar,
+    );
     const validated = githubSnapshotSchema.safeParse(snapshot);
     if (!validated.success) throw new Error("Normalized GitHub snapshot failed validation.");
-    if (!ctx.opts.dryRun) await writeText(target, JSON.stringify(snapshot, null, 2) + "\n", 2_000_000);
-    ctx.r.success(`${ctx.opts.dryRun ? "Would save" : "Saved"} ${GITHUB_SNAPSHOT_FILE} (${repos.data.length} public repositories).`);
-    ctx.r.info(`Profile fields are preserved in ${loaded.project.config.profile}; build remains offline. Run "devblocks profile inspect" to review this snapshot.`);
-    ctx.r.json({ ok: true, dryRun: ctx.opts.dryRun, snapshot: GITHUB_SNAPSHOT_FILE, username, fetchedAt: snapshot.fetchedAt, repositories: repos.data.length, cache: snapshot.status, rateLimit: snapshot.rateLimit });
+    if (!ctx.opts.dryRun) {
+      await writeText(target, JSON.stringify(snapshot, null, 2) + "\n", 2_000_000);
+    }
+    ctx.r.success(
+      `${ctx.opts.dryRun ? "Would save" : "Saved"} ${GITHUB_SNAPSHOT_FILE} (${repos.data.length} public repositories).`,
+    );
+    ctx.r.info(
+      `Profile fields are preserved in ${loaded.project.config.profile}; build remains offline. Run "devblocks profile inspect" to review this snapshot.`,
+    );
+    ctx.r.json({
+      ok: true,
+      dryRun: ctx.opts.dryRun,
+      snapshot: GITHUB_SNAPSHOT_FILE,
+      username,
+      fetchedAt: snapshot.fetchedAt,
+      repositories: repos.data.length,
+      cache: snapshot.status,
+      rateLimit: snapshot.rateLimit,
+    });
     return 0;
-  } catch (e) { ctx.r.error(e instanceof Error ? e.message : String(e)); return 1; }
+  } catch (e) {
+    ctx.r.error(e instanceof Error ? e.message : String(e));
+    return 1;
+  }
 }
 
 export async function inspectGithubProfile(ctx: Ctx): Promise<number> {
@@ -475,11 +559,24 @@ export async function inspectGithubProfile(ctx: Ctx): Promise<number> {
   try {
     const target = await resolveInside(root, GITHUB_SNAPSHOT_FILE, "GitHub snapshot");
     const text = await readSmallText(target, 2_000_000);
-    if (text === null) { ctx.r.error(`No stored GitHub snapshot at ${GITHUB_SNAPSHOT_FILE}. Run "devblocks profile fetch --provider github".`); return 1; }
+    if (text === null) {
+      ctx.r.error(
+        `No stored GitHub snapshot at ${GITHUB_SNAPSHOT_FILE}. Run "devblocks profile fetch --provider github".`,
+      );
+      return 1;
+    }
     const parsed = githubSnapshotSchema.safeParse(JSON.parse(text));
-    if (!parsed.success) { ctx.r.error("Stored GitHub snapshot is invalid; fetch it again."); return 1; }
-    ctx.r.info(`${parsed.data.username}: ${parsed.data.repositories.length} repositories; fetched ${parsed.data.fetchedAt}.`);
+    if (!parsed.success) {
+      ctx.r.error("Stored GitHub snapshot is invalid; fetch it again.");
+      return 1;
+    }
+    ctx.r.info(
+      `${parsed.data.username}: ${parsed.data.repositories.length} repositories; fetched ${parsed.data.fetchedAt}.`,
+    );
     ctx.r.json(parsed.data);
     return 0;
-  } catch (e) { ctx.r.error(e instanceof Error ? e.message : String(e)); return 1; }
+  } catch (e) {
+    ctx.r.error(e instanceof Error ? e.message : String(e));
+    return 1;
+  }
 }

@@ -88,7 +88,7 @@ export interface ProjectShowcaseProps extends BlockBaseProps {
   layout?: "card" | "compact";
 }
 
-/** Props for <ContributionTimeline>. A contribution heatmap. Uses a generated sample pattern until GitHub data is connected. */
+/** Props for <ContributionTimeline>. Uses an imported GitHub calendar from `profile` when available; otherwise shows a labelled sample. */
 export interface ContributionTimelineProps extends BlockBaseProps {
   /** Username Follows profile: GitHub username. */
   username?: string;

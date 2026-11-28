@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 const root = path.resolve(__dirname, "../../..");
 const GRAPH: Record<string, string[]> = {
   core: [],
-  github: [],
+  github: ["@devblocks/core"],
   registry: ["@devblocks/core"],
   "renderer-svg": ["@devblocks/core", "@devblocks/registry"],
   react: ["@devblocks/core", "@devblocks/registry"],

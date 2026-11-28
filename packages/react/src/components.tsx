@@ -34,7 +34,7 @@ export const DeveloperStats = make<DeveloperStatsProps>("developer-stats", "Deve
 export const SkillMatrix = make<SkillMatrixProps>("skill-matrix", "SkillMatrix");
 /** One project with description, status, tags and repository link. */
 export const ProjectShowcase = make<ProjectShowcaseProps>("project-showcase", "ProjectShowcase");
-/** Contribution heatmap (generated sample pattern; not live data). */
+/** Contribution heatmap (uses a matching imported calendar or a labelled sample fallback). */
 export const ContributionTimeline = make<ContributionTimelineProps>("contribution-timeline", "ContributionTimeline");
 /** A terminal window introducing you. */
 export const TerminalIntroduction = make<TerminalIntroductionProps>("terminal-intro", "TerminalIntroduction");

@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createGithubRestProvider,
+  GITHUB_CONTRIBUTION_CACHE_TTL_MS,
   GITHUB_CACHE_TTL_MS,
   GithubApiError,
   githubSnapshotSchema,
+  githubContributionCalendarSchema,
   makeGithubSnapshot,
   type GithubProvider,
+  type GithubContributionCalendar,
   type GithubRateLimit,
   type GithubSnapshot,
 } from "@devblocks/github";
@@ -17,6 +20,7 @@ import { useProfile, setProfile } from "@/profile/store";
 
 const STORAGE_KEY = "devblocks.github.snapshot.v1";
 const FIELD_SELECTION_KEY = "devblocks.github.fields.v1";
+type ContributionAuthStatus = { enabled: boolean; connected: boolean; username?: string | undefined };
 let provider: GithubProvider | undefined;
 const getProvider = () => {
   if (!provider) provider = createGithubRestProvider();
@@ -46,9 +50,23 @@ function readSnapshot(): GithubSnapshot | null {
     if (!raw) return null;
     const parsed = githubSnapshotSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return null;
-    return Date.now() - Date.parse(parsed.data.fetchedAt) > GITHUB_CACHE_TTL_MS
-      ? { ...parsed.data, status: "stale" }
-      : parsed.data;
+    const snapshotAge = Date.now() - Date.parse(parsed.data.fetchedAt);
+    const snapshotStale =
+      !Number.isFinite(snapshotAge) || snapshotAge < 0 || snapshotAge > GITHUB_CACHE_TTL_MS;
+    const calendar = parsed.data.contributionCalendar;
+    const calendarAge = calendar ? Date.now() - Date.parse(calendar.fetchedAt) : 0;
+    const calendarStale =
+      calendar &&
+      (!Number.isFinite(calendarAge) ||
+        calendarAge < 0 ||
+        calendarAge > GITHUB_CONTRIBUTION_CACHE_TTL_MS);
+    return {
+      ...parsed.data,
+      ...(snapshotStale ? { status: "stale" as const } : {}),
+      ...(calendarStale
+        ? { contributionCalendar: { ...calendar, status: "stale" as const } }
+        : {}),
+    };
   } catch {
     return null;
   }
@@ -83,6 +101,17 @@ export function GithubConnection() {
   const [rateLimit, setRateLimit] = useState<GithubRateLimit | undefined>(
     () => snapshot?.rateLimit,
   );
+  const [contributionAuth, setContributionAuth] = useState<ContributionAuthStatus>({
+    enabled: false,
+    connected: false,
+  });
+  const [contributionAuthMessage, setContributionAuthMessage] = useState("");
+  const [contributionCalendar, setContributionCalendar] = useState<GithubContributionCalendar | null>(
+    () => profile.githubContributionCalendar ?? snapshot?.contributionCalendar ?? null,
+  );
+  const [contributionRateLimit, setContributionRateLimit] = useState<GithubRateLimit | undefined>();
+  const [contributionLoading, setContributionLoading] = useState(false);
+  const [contributionError, setContributionError] = useState("");
   const operationId = useRef(0);
   const repos = useMemo(
     () =>
@@ -94,17 +123,147 @@ export function GithubConnection() {
     [snapshot, query],
   );
 
+  const fetchContributionCalendar = async () => {
+    setContributionLoading(true);
+    setContributionError("");
+    try {
+      const response = await fetch("/api/github/contributions", { credentials: "same-origin" });
+      const body: unknown = await response.json();
+      const result =
+        body && typeof body === "object" ? (body as Record<string, unknown>) : undefined;
+      if (!response.ok) {
+        const detail = typeof result?.["error"] === "string" ? result["error"] : "Contribution data could not be loaded.";
+        throw new Error(detail);
+      }
+      const parsed = githubContributionCalendarSchema.safeParse(result?.["calendar"]);
+      if (!parsed.success) throw new Error("The contribution response was invalid.");
+      const next = parsed.data;
+      setContributionCalendar(next);
+      const limit = result?.["rateLimit"];
+      setContributionRateLimit(
+        limit && typeof limit === "object" ? (limit as GithubRateLimit) : undefined,
+      );
+      setContributionAuthMessage(
+        `Loaded ${next.totalContributions} public contribution${next.totalContributions === 1 ? "" : "s"} for @${next.username}.`,
+      );
+      if (snapshot?.username.toLowerCase() === next.username.toLowerCase()) {
+        const updated = githubSnapshotSchema.parse({ ...snapshot, contributionCalendar: next });
+        setSnapshot(updated);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+        } catch {
+          setContributionAuthMessage("Loaded the calendar, but browser storage is unavailable.");
+        }
+      }
+    } catch (error) {
+      setContributionError(error instanceof Error ? error.message : "Contribution data could not be loaded.");
+    } finally {
+      setContributionLoading(false);
+    }
+  };
+
+  const importContributionCalendar = () => {
+    if (!contributionCalendar) return;
+    setProfile({ ...profile, githubContributionCalendar: contributionCalendar });
+    setContributionAuthMessage("Imported the GitHub contribution calendar into your profile.");
+  };
+
+  const downloadCliSnapshot = () => {
+    if (!snapshot) return;
+    const portable = githubSnapshotSchema.parse({
+      ...snapshot,
+      ...(contributionCalendar?.username.toLowerCase() === snapshot.username.toLowerCase()
+        ? { contributionCalendar }
+        : {}),
+    });
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(portable, null, 2)], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "github-profile.json";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
+
+  const disconnectContributionAuth = async () => {
+    setContributionAuthMessage("");
+    try {
+      const response = await fetch("/api/github/auth/disconnect", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      if (!response.ok) throw new Error("GitHub authorization could not be disconnected.");
+      setContributionAuth((current) => ({ ...current, connected: false, username: undefined }));
+      setContributionAuthMessage("GitHub authorization removed from this browser. Imported calendar data remains in your profile.");
+    } catch (error) {
+      setContributionAuthMessage(error instanceof Error ? error.message : "GitHub authorization could not be disconnected.");
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/github/auth/status", { credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not check GitHub authorization status.");
+        const data: unknown = await response.json();
+        if (!data || typeof data !== "object") throw new Error("Invalid authorization status response.");
+        const value = data as Record<string, unknown>;
+        if (typeof value["enabled"] !== "boolean" || typeof value["connected"] !== "boolean")
+          throw new Error("Invalid authorization status response.");
+        if (active) {
+          setContributionAuth({
+            enabled: value["enabled"],
+            connected: value["connected"],
+            ...(typeof value["username"] === "string" ? { username: value["username"] } : {}),
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (active)
+          setContributionAuthMessage(
+            error instanceof Error ? error.message : "Could not check GitHub authorization status.",
+          );
+      });
+    const authResult = new URLSearchParams(window.location.search).get("github-contributions");
+    if (authResult) {
+      setContributionAuthMessage(
+        authResult === "connected"
+          ? "GitHub is connected. Load the contribution calendar when you are ready."
+          : authResult === "unavailable"
+            ? "GitHub contribution authorization is not configured on this server."
+            : "GitHub authorization did not complete.",
+      );
+      window.history.replaceState({}, "", `${window.location.pathname}${window.location.hash}`);
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setContributionCalendar(
+      profile.githubContributionCalendar ?? snapshot?.contributionCalendar ?? null,
+    );
+  }, [profile.githubContributionCalendar, snapshot?.contributionCalendar]);
+
   useEffect(() => {
     const now = Date.now();
-    const isExpired = (fetchedAt: string | undefined) => {
+    const isExpired = (fetchedAt: string | undefined, ttl = GITHUB_CACHE_TTL_MS) => {
       if (!fetchedAt) return false;
       const age = now - Date.parse(fetchedAt);
-      return Number.isFinite(age) && age > GITHUB_CACHE_TTL_MS;
+      return !Number.isFinite(age) || age < 0 || age > ttl;
     };
     const githubStats =
       profile.githubStats?.status === "fresh" && isExpired(profile.githubStats.fetchedAt)
         ? { ...profile.githubStats, status: "stale" as const }
         : profile.githubStats;
+    const calendar = profile.githubContributionCalendar;
+    const githubContributionCalendar =
+      calendar?.status === "fresh" &&
+      isExpired(calendar.fetchedAt, GITHUB_CONTRIBUTION_CACHE_TTL_MS)
+        ? { ...calendar, status: "stale" as const }
+        : calendar;
     const githubFieldSources = { ...profile.githubFieldSources };
     let fieldsChanged = false;
     for (const field of FIELDS) {
@@ -125,10 +284,15 @@ export function GithubConnection() {
       }
       return project;
     });
-    if (githubStats !== profile.githubStats || fieldsChanged) {
+    if (
+      githubStats !== profile.githubStats ||
+      githubContributionCalendar !== profile.githubContributionCalendar ||
+      fieldsChanged
+    ) {
       setProfile({
         ...profile,
         ...(githubStats ? { githubStats } : {}),
+        ...(githubContributionCalendar ? { githubContributionCalendar } : {}),
         ...(fieldsChanged ? { githubFieldSources, projects } : {}),
       });
     }
@@ -168,6 +332,9 @@ export function GithubConnection() {
         user.fetchedAt,
         github.getRateLimitStatus(),
         user.cache === "stale" || repositories.cache === "stale" ? "stale" : "fresh",
+        snapshot?.username.toLowerCase() === user.data.username.toLowerCase()
+          ? snapshot.contributionCalendar
+          : undefined,
       );
       setRateLimit(next.rateLimit);
       setSnapshot(next);
@@ -405,6 +572,93 @@ export function GithubConnection() {
               : ""}
           </p>
         )}
+      <div className="mt-4 rounded-lg border p-3" aria-labelledby="github-calendar-title">
+        <h3 id="github-calendar-title" className="text-sm font-semibold">
+          Contribution calendar
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          GitHub GraphQL is separate from public REST data. Only your public calendar is requested;
+          public events are not used to estimate contributions.
+        </p>
+        {!contributionAuth.enabled ? (
+          <p role="status" className="mt-2 text-sm text-muted-foreground">
+            Authorization is disabled until the server is configured with a GitHub App client ID,
+            client secret, callback URL, and session encryption secret.
+          </p>
+        ) : !contributionAuth.connected ? (
+          <Button
+            type="button"
+            className="mt-3 h-9"
+            onClick={() => window.location.assign("/api/github/auth/start")}
+          >
+            Authorize GitHub for contribution data
+          </Button>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              Authorized as @{contributionAuth.username}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9"
+              disabled={contributionLoading}
+              onClick={() => void fetchContributionCalendar()}
+            >
+              {contributionLoading ? "Loading calendar…" : "Load / refresh calendar"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-9"
+              onClick={() => void disconnectContributionAuth()}
+            >
+              Disconnect authorization
+            </Button>
+          </div>
+        )}
+        {contributionAuthMessage && (
+          <p role="status" className="mt-2 text-sm text-muted-foreground">
+            {contributionAuthMessage}
+          </p>
+        )}
+        {contributionError && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {contributionError}
+          </p>
+        )}
+        {contributionRateLimit && contributionRateLimit.remaining !== undefined && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            GraphQL rate limit remaining: {contributionRateLimit.remaining}
+            {contributionRateLimit.resetAt
+              ? ` · resets ${new Date(contributionRateLimit.resetAt).toLocaleTimeString()}`
+              : ""}
+          </p>
+        )}
+        {contributionCalendar && (
+          <div className="mt-3 rounded border p-3">
+            <p className="text-sm font-medium">
+              @{contributionCalendar.username}: {contributionCalendar.totalContributions}{" "}
+              contribution{contributionCalendar.totalContributions === 1 ? "" : "s"}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {contributionCalendar.status === "stale" ? "Cached" : "Current"} · retrieved{" "}
+              {new Date(contributionCalendar.fetchedAt).toLocaleString()} · commits{" "}
+              {contributionCalendar.totalCommits} · issues{" "}
+              {contributionCalendar.totalIssueContributions} · pull requests{" "}
+              {contributionCalendar.totalPullRequestContributions}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-3 h-9"
+              onClick={importContributionCalendar}
+            >
+              Import contribution calendar into profile
+            </Button>
+          </div>
+        )}
+      </div>
       {snapshot && (
         <div className="mt-4 space-y-4 rounded-lg border p-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -586,9 +840,12 @@ export function GithubConnection() {
           <p className="text-xs text-muted-foreground">
             {snapshot.status === "stale" ? "Cached snapshot" : "Fresh snapshot"}
           </p>
+          <Button type="button" variant="outline" className="h-9" onClick={downloadCliSnapshot}>
+            Download snapshot for CLI
+          </Button>
           <p className="text-xs text-muted-foreground">
             Repository language is a suggestion only. Importing a project does not add a technology
-            skill. Contribution calendar remains sample or unavailable.
+            skill. Calendar data is separate and imported explicitly above.
           </p>
           <Button type="button" onClick={confirmImport}>
             Import selected data

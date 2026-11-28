@@ -28,6 +28,34 @@ describe("@devblocks/core", () => {
     expect(readProfileField({ ...profile, projects: [] }, "projects.0.tags")).toEqual([]);
   });
 
+  it("accepts normalized contribution calendars without requiring them in older profiles", () => {
+    const oldProfile = parseProfile({ username: "ada" });
+    expect(oldProfile.ok).toBe(true);
+    const calendar = {
+      source: "github",
+      username: "ada",
+      from: "2025-01-01",
+      to: "2025-12-31",
+      fetchedAt: "2026-01-01T00:00:00Z",
+      status: "fresh",
+      totalContributions: 1,
+      totalCommits: 1,
+      totalIssueContributions: 0,
+      totalPullRequestContributions: 0,
+      weeks: [{
+        firstDay: "2025-12-28",
+        days: [{ date: "2025-12-28", count: 1, level: 2, weekday: 0 }],
+      }],
+    };
+    expect(parseProfile({ username: "ada", githubContributionCalendar: calendar }).ok).toBe(true);
+    expect(
+      parseProfile({
+        username: "ada",
+        githubContributionCalendar: { ...calendar, weeks: [{ ...calendar.weeks[0], days: [{ date: "2025-12-28", count: 1, level: 5, weekday: 0 }] }] },
+      }).ok,
+    ).toBe(false);
+  });
+
   it("flags a manifest that binds to an unknown profile field", () => {
     const hero = registry.find((c) => c.meta.slug === "profile-hero")!;
     const broken = { ...hero, properties: [{ ...hero.properties[0]!, bind: { label: "x", field: "password" as never } }] };

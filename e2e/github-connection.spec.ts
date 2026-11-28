@@ -140,3 +140,77 @@ test("identifies rate-limited public requests", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("429");
   await expect(page.getByText(/Rate limit remaining: 0/)).toBeVisible();
 });
+
+test("keeps GraphQL contribution authorization disabled until the server is configured", async ({
+  page,
+}) => {
+  await page.route("**/api/github/auth/status", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ enabled: false, connected: false }),
+    }),
+  );
+  await open(page, "/profile");
+  await expect(
+    page.getByText(/Authorization is disabled until the server is configured/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Authorize GitHub for contribution data/ }),
+  ).toHaveCount(0);
+});
+
+test("loads and explicitly imports a normalized GraphQL contribution calendar", async ({
+  page,
+}) => {
+  const calendar = {
+    source: "github",
+    username: "octocat",
+    from: "2025-01-01",
+    to: "2025-12-31",
+    fetchedAt: "2026-01-01T00:00:00Z",
+    status: "fresh",
+    totalContributions: 8,
+    totalCommits: 5,
+    totalIssueContributions: 1,
+    totalPullRequestContributions: 2,
+    weeks: [
+      {
+        firstDay: "2025-12-28",
+        days: [{ date: "2025-12-28", count: 1, level: 2, weekday: 0 }],
+      },
+    ],
+  };
+  await page.route("**/api/github/auth/status", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ enabled: true, connected: true, username: "octocat" }),
+    }),
+  );
+  await page.route("**/api/github/contributions", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        calendar,
+        rateLimit: { remaining: 4999 },
+      }),
+    }),
+  );
+  await open(page, "/profile");
+  await page.getByRole("button", { name: "Load / refresh calendar" }).click();
+  await expect(page.getByText("@octocat: 8 contributions")).toBeVisible();
+  await page.getByRole("button", { name: "Import contribution calendar into profile" }).click();
+  await expect(
+    page.getByText("Imported the GitHub contribution calendar into your profile."),
+  ).toBeVisible();
+  const profile = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("devblocks.profile.v1") ?? "{}"),
+  );
+  expect(profile.githubContributionCalendar).toMatchObject({
+    username: "octocat",
+    totalContributions: 8,
+    source: "github",
+  });
+});

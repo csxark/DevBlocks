@@ -1,4 +1,22 @@
 import { z } from "zod";
+import {
+  githubContributionCalendarSchema,
+  type GithubContributionCalendar,
+  type GithubContributionResult,
+} from "./contributions.ts";
+
+export {
+  createGithubGraphqlContributionProvider,
+  GITHUB_CONTRIBUTION_CACHE_STALE_MS,
+  GITHUB_CONTRIBUTION_CACHE_TTL_MS,
+  GithubContributionError,
+  githubContributionCalendarSchema,
+} from "./contributions.ts";
+export type {
+  GithubContributionCalendar,
+  GithubContributionRateLimit,
+  GithubContributionResult,
+} from "./contributions.ts";
 
 export const GITHUB_API_VERSION = "2022-11-28";
 export const GITHUB_API_BASE = "https://api.github.com";
@@ -215,6 +233,7 @@ export const githubSnapshotSchema = z
         fork: z.boolean(),
       }),
     ),
+    contributionCalendar: githubContributionCalendarSchema.optional(),
     rateLimit: z.object({
       limit: z.number().optional(),
       remaining: z.number().optional(),
@@ -222,7 +241,13 @@ export const githubSnapshotSchema = z
       retryAfterSeconds: z.number().optional(),
     }),
   })
-  .strict();
+  .strict()
+  .refine(
+    (snapshot) =>
+      !snapshot.contributionCalendar ||
+      snapshot.contributionCalendar.username.toLowerCase() === snapshot.username.toLowerCase(),
+    { message: "Contribution calendar username must match the snapshot username." },
+  );
 export type GithubSnapshot = z.infer<typeof githubSnapshotSchema>;
 
 type CacheEntry = {
@@ -623,18 +648,12 @@ export function mergeGithubProfile<T extends Record<string, unknown>>(
   return next;
 }
 
-/** Future contract only. REST events are intentionally not treated as contribution calendar data. */
+/** GraphQL contribution data is separate from the delayed REST events provider. */
 export type ContributionCalendarProvider = {
   getContributionCalendar(
     username: string,
     options?: { from?: string; to?: string },
-  ): Promise<{
-    fetchedAt: string;
-    totalCommits?: number;
-    issueContributions?: number;
-    pullRequestContributions?: number;
-    weeks: { days: { date: string; count: number; level: 0 | 1 | 2 | 3 | 4 }[] }[];
-  }>;
+  ): Promise<GithubContributionResult>;
 };
 
 export function makeGithubSnapshot(
@@ -643,6 +662,7 @@ export function makeGithubSnapshot(
   fetchedAt: string,
   rateLimit: GithubRateLimit,
   status: GithubCacheStatus = "fresh",
+  contributionCalendar?: GithubContributionCalendar,
 ): GithubSnapshot {
   return githubSnapshotSchema.parse({
     version: 1,
@@ -651,6 +671,7 @@ export function makeGithubSnapshot(
     status,
     profile,
     repositories,
+    ...(contributionCalendar ? { contributionCalendar } : {}),
     rateLimit,
   });
 }

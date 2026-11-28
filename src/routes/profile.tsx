@@ -22,6 +22,7 @@ export const Route = createFileRoute("/profile")({
 function ProfilePage() {
   const hero = getComponent("profile-hero");
   const stats = getComponent("developer-stats");
+  const contributions = getComponent("contribution-timeline");
   const theme = getTheme("github-dark");
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6">
@@ -35,6 +36,7 @@ function ProfilePage() {
           <PreviewStage className="grid gap-3 p-4">
             {hero && <ComponentPreview component={hero} config={hero.defaults} theme={theme} />}
             {stats && <ComponentPreview component={stats} config={stats.defaults} theme={theme} />}
+            {contributions && <ComponentPreview component={contributions} config={contributions.defaults} theme={theme} />}
           </PreviewStage>
           <Button asChild variant="outline" className="h-10 w-full"><Link to="/playground">Open the playground</Link></Button>
         </aside>

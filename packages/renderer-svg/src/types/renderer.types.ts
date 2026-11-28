@@ -1,10 +1,10 @@
 import type { ReactElement } from "react";
-import type { ComponentConfiguration, ValidationIssue } from "@devblocks/core";
+import type { ComponentConfiguration, DeveloperProfile, ValidationIssue } from "@devblocks/core";
 import type { FontCoverage } from "../engine/font-manager.ts";
 import type { SvgTheme } from "../engine/theme-adapter.ts";
 
 /** Input every SVG component receives. `config` is resolved and sanitised. */
-export interface SvgRenderInput { config: ComponentConfiguration; theme: SvgTheme }
+export interface SvgRenderInput { config: ComponentConfiguration; theme: SvgTheme; profile?: DeveloperProfile }
 
 /**
  * A trusted, registered SVG renderer for one registry component. It returns static Satori-compatible

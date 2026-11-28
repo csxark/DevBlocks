@@ -45,4 +45,4 @@ Last run: all checks passed. Results are written to `packages/pack-report.json`.
 - Repository URL not provided, so `repository`/`homepage`/`bugs` metadata is absent.
 - `private: true` still set (intentional until the above are done).
 - Visual baselines are Linux/Chromium-1217 specific; CI must pin the same image.
-- Stats and contribution visuals are sample data; live GitHub data is a later phase.
+- Profile statistics and project metadata can use imported public REST snapshots; contribution calendars use an optional, explicitly imported GraphQL snapshot with a labelled sample fallback.
