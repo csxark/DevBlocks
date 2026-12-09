@@ -23,7 +23,8 @@ async function walk(dir) {
   const out = [];
   for (const e of await readdir(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) out.push(...(await walk(p))); else out.push(p);
+    if (e.isDirectory()) out.push(...(await walk(p)));
+    else out.push(p);
   }
   return out;
 }
@@ -41,19 +42,29 @@ async function fixDeclarations(dist) {
 async function copyAssets(pkg, dist) {
   const req = createRequire(path.join(root, "package.json"));
   if (pkg === "renderer-svg") {
-    const { BUNDLED_FONT_FILES } = await import(pathToFileURL(path.join(dist, "engine", "font-manager.js")).href);
+    const { BUNDLED_FONT_FILES } = await import(
+      pathToFileURL(path.join(dist, "engine", "font-manager.js")).href
+    );
     await mkdir(path.join(dist, "fonts"), { recursive: true });
-    for (const f of BUNDLED_FONT_FILES) await copyFile(req.resolve(`${f.pkg}/files/${f.file}`), path.join(dist, "fonts", f.file));
+    for (const f of BUNDLED_FONT_FILES)
+      await copyFile(req.resolve(`${f.pkg}/files/${f.file}`), path.join(dist, "fonts", f.file));
     await copyFile(req.resolve("satori/layout.wasm"), path.join(dist, "layout.wasm"));
   }
-  if (pkg === "react") await copyFile(path.join(root, "packages", "react", "src", "styles.css"), path.join(dist, "styles.css"));
+  if (pkg === "react")
+    await copyFile(
+      path.join(root, "packages", "react", "src", "styles.css"),
+      path.join(dist, "styles.css"),
+    );
 }
 
 for (const pkg of list) {
   const dir = path.join(root, "packages", pkg);
   const dist = path.join(dir, "dist");
   await rm(dist, { recursive: true, force: true });
-  execFileSync(process.execPath, [tsc, "-p", path.join(dir, "tsconfig.build.json")], { stdio: "inherit", cwd: dir });
+  execFileSync(process.execPath, [tsc, "-p", path.join(dir, "tsconfig.build.json")], {
+    stdio: "inherit",
+    cwd: dir,
+  });
   await fixDeclarations(dist);
   await copyAssets(pkg, dist);
   console.log(`built @devblocks/${pkg}`);

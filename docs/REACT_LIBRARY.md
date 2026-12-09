@@ -7,7 +7,7 @@ Real React components for the eight DevBlocks blocks. They read the same manifes
 Inside this repository the package is a workspace package (`import ... from "@devblocks/react"` already resolves). In another project:
 
 ```sh
-bun run build:packages
+npm run build:packages
 npm pack ./packages/core ./packages/registry ./packages/react
 npm install ./devblocks-core-0.1.0.tgz ./devblocks-registry-0.1.0.tgz ./devblocks-react-0.1.0.tgz
 ```

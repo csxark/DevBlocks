@@ -67,7 +67,10 @@ export function evaluateCompatibility(
   if (!schemaParsed || !envSchemaParsed) {
     unsupportedSchema = true;
     reasons.push(`Invalid schemaVersion "${spec.schemaVersion}".`);
-  } else if (schemaParsed.major !== envSchemaParsed.major || schemaParsed.minor > envSchemaParsed.minor) {
+  } else if (
+    schemaParsed.major !== envSchemaParsed.major ||
+    schemaParsed.minor > envSchemaParsed.minor
+  ) {
     unsupportedSchema = true;
     reasons.push(
       `Unsupported manifest schemaVersion ${spec.schemaVersion}; supported is ${env.schemaVersion}.`,
@@ -80,7 +83,9 @@ export function evaluateCompatibility(
     reasons.push(`Invalid core version constraint "${spec.minCoreVersion}".`);
   } else {
     if (compareSemver(env.coreVersion, spec.minCoreVersion) < 0) {
-      reasons.push(`Requires @devblocks/core >= ${spec.minCoreVersion} (current: ${env.coreVersion}).`);
+      reasons.push(
+        `Requires @devblocks/core >= ${spec.minCoreVersion} (current: ${env.coreVersion}).`,
+      );
     }
     if (minCore.major !== curCore.major) {
       breakingChange = true;
@@ -96,7 +101,9 @@ export function evaluateCompatibility(
       reasons.push(`Invalid maxCoreVersion "${spec.maxCoreVersion}".`);
     } else if (compareSemver(env.coreVersion, spec.maxCoreVersion) > 0) {
       breakingChange = true;
-      reasons.push(`Supports @devblocks/core up to ${spec.maxCoreVersion} (current: ${env.coreVersion}).`);
+      reasons.push(
+        `Supports @devblocks/core up to ${spec.maxCoreVersion} (current: ${env.coreVersion}).`,
+      );
     }
   }
 
@@ -123,7 +130,9 @@ export function evaluateCompatibility(
       `Incompatible registry major version ${spec.registryVersion} (current: ${env.registryVersion}).`,
     );
   } else if (compareSemver(env.registryVersion, spec.registryVersion) < 0) {
-    reasons.push(`Requires @devblocks/registry >= ${spec.registryVersion} (current: ${env.registryVersion}).`);
+    reasons.push(
+      `Requires @devblocks/registry >= ${spec.registryVersion} (current: ${env.registryVersion}).`,
+    );
   }
 
   for (const r of renderers) {
@@ -162,7 +171,11 @@ export function resolveArtifactStatus(opts: {
   if (opts.available === false) return "unavailable";
   if (!opts.compatibility.compatible) return "incompatible";
   if (opts.deprecated?.deprecated) return "deprecated";
-  if (opts.installed && opts.registryVersion && hasUpdateAvailable(opts.installed.version, opts.registryVersion)) {
+  if (
+    opts.installed &&
+    opts.registryVersion &&
+    hasUpdateAvailable(opts.installed.version, opts.registryVersion)
+  ) {
     return "update-available";
   }
   if (opts.installed) return "installed";

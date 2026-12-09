@@ -7,12 +7,12 @@
 ## Install (local development)
 
 ```sh
-bun install              # or npm install
-bun run build:cli        # writes packages/cli/dist/devblocks.mjs (+ fonts/, layout.wasm)
+npm ci                   # install locked workspace dependencies
+npm run build:cli        # writes packages/cli/dist/devblocks.mjs (+ fonts/, layout.wasm)
 node packages/cli/dist/devblocks.mjs --help
 ```
 
-`packages/cli/dist/` is self-contained: copy the folder anywhere with Node 20+ and run `node devblocks.mjs`. Inside this repo, `bun run devblocks -- <command>` is a shortcut.
+`packages/cli/dist/` is self-contained: copy the folder anywhere with Node 20+ and run `node devblocks.mjs`. Inside this repo, `npm run devblocks -- <command>` is a shortcut.
 
 Global options (every command): `--cwd <dir>`, `-y/--yes`, `--dry-run`, `--overwrite`, `--json`, `-q/--quiet`, `--verbose`, `-v/--version`, `-h/--help`. Exit codes: `0` success, `1` failure or validation errors, `2` bad usage.
 
@@ -85,7 +85,7 @@ Writes Markdown image links between `<!-- devblocks:start -->` and `<!-- devbloc
 ```yaml
 - run: node packages/cli/dist/devblocks.mjs validate
 - run: node packages/cli/dist/devblocks.mjs build
-- run: node packages/cli/dist/devblocks.mjs sync --check   # fail if README is stale
+- run: node packages/cli/dist/devblocks.mjs sync --check # fail if README is stale
 ```
 
 With `CI` set or no terminal, the CLI never prompts: `init` uses defaults, `sync` needs `--yes` to modify an existing README.
@@ -95,6 +95,6 @@ With `CI` set or no terminal, the CLI never prompts: `init` uses defaults, `sync
 - **“No devblocks.config.json”** — run `devblocks init`, or pass `--cwd <project>`.
 - **“points outside the project folder” / “symlink”** — output, README and profile paths must be relative and stay inside the project.
 - **“exists and was not made by DevBlocks”** — a file with that name is already in the output folder; rename it or pass `--overwrite`.
-- **“was not found. Reinstall dependencies or rebuild the CLI.”** — the fonts or `layout.wasm` next to `devblocks.mjs` are missing; run `bun run build:cli` again.
+- **“was not found. Reinstall dependencies or rebuild the CLI.”** — the fonts or `layout.wasm` next to `devblocks.mjs` are missing; run `npm run build:cli` again.
 - **README markers error** — make sure there is exactly one start and one end marker, start first.
 - Non-Latin text and emoji are not drawn (bundled fonts are Latin only); they still appear in the image alt text.

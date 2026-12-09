@@ -3,13 +3,49 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Read-only public GitHub data provider and normalized snapshots for DevBlocks.",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "description": "Native Fetch API GitHub REST and GraphQL provider and normalized snapshots for DevBlocks.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "types": "./dist/index.d.ts",
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "sideEffects": false,
-  "scripts": { "build": "node ../../scripts/build-packages.mjs github" },
-  "dependencies": { "@devblocks/core": "0.1.0", "zod": "^4.6.7" },
+  "scripts": {
+    "build": "node ../../scripts/build-packages.mjs github"
+  },
+  "dependencies": {
+    "@devblocks/core": "0.1.0",
+    "zod": "^4.6.7"
+  },
+  "keywords": [
+    "devblocks",
+    "github",
+    "fetch",
+    "graphql"
+  ],
   "license": "MIT",
-  "engines": { "node": ">=20.11" }
+  "author": "DevBlocks contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/csxark/DevBlocks.git",
+    "directory": "packages/github"
+  },
+  "homepage": "https://github.com/csxark/DevBlocks/tree/main/packages/github#readme",
+  "bugs": {
+    "url": "https://github.com/csxark/DevBlocks/issues"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }

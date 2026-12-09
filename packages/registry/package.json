@@ -32,6 +32,15 @@
   ],
   "license": "MIT",
   "author": "DevBlocks contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/csxark/DevBlocks.git",
+    "directory": "packages/registry"
+  },
+  "homepage": "https://github.com/csxark/DevBlocks/tree/main/packages/registry#readme",
+  "bugs": {
+    "url": "https://github.com/csxark/DevBlocks/issues"
+  },
   "engines": {
     "node": ">=20.11"
   },

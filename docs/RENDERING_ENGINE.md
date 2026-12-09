@@ -40,13 +40,13 @@ renderToSvg(componentId, configuration, profile, theme): Promise<SvgRenderResult
 
 Errors are typed (`error.code`):
 
-| Code | When |
-| --- | --- |
-| `UNKNOWN_COMPONENT` | no registry entry or no SVG renderer |
+| Code                    | When                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `UNKNOWN_COMPONENT`     | no registry entry or no SVG renderer                                                      |
 | `INVALID_CONFIGURATION` | a value has the wrong type (e.g. an object where a list is expected); `issues` lists them |
-| `FONT_LOAD_FAILED` | bundled fonts could not be read |
-| `ENGINE_FAILED` | Satori threw |
-| `UNSAFE_SVG` | output failed validation (should never happen with trusted renderers) |
+| `FONT_LOAD_FAILED`      | bundled fonts could not be read                                                           |
+| `ENGINE_FAILED`         | Satori threw                                                                              |
+| `UNSAFE_SVG`            | output failed validation (should never happen with trusted renderers)                     |
 
 Bad formats (invalid URL, color or select option) and empty required fields do **not** stop rendering: they are reported in `validation.issues` and replaced by the default or the component's own fallback text.
 
@@ -59,12 +59,14 @@ import type { SvgComponentRenderer } from "../types/renderer.types.ts";
 import { Card } from "./primitives.tsx";
 
 export const helloCardSvg: SvgComponentRenderer = {
-  componentId: "devblocks/hello-card",   // must match RegistryComponent.meta.id
-  version: "1.0.0",                      // bump when output changes (cache key)
+  componentId: "devblocks/hello-card", // must match RegistryComponent.meta.id
+  version: "1.0.0", // bump when output changes (cache key)
   width: () => 480,
   render: ({ config, theme: t }) => (
     <Card theme={t}>
-      <div style={{ display: "flex", fontSize: 18, fontWeight: 700, color: t.accent }}>{str(config, "name") || "Hello"}</div>
+      <div style={{ display: "flex", fontSize: 18, fontWeight: 700, color: t.accent }}>
+        {str(config, "name") || "Hello"}
+      </div>
     </Card>
   ),
 };
@@ -80,21 +82,21 @@ Rules for renderers: pure functions, no hooks, no browser APIs, inline styles on
 
 ## Fonts
 
-| Family | Weights | Package | License |
-| --- | --- | --- | --- |
-| Inter | 400, 700 | `@fontsource/inter` (latin subset, WOFF) | SIL Open Font License 1.1 — © The Inter Project Authors |
+| Family         | Weights  | Package                                           | License                                                          |
+| -------------- | -------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| Inter          | 400, 700 | `@fontsource/inter` (latin subset, WOFF)          | SIL Open Font License 1.1 — © The Inter Project Authors          |
 | JetBrains Mono | 400, 700 | `@fontsource/jetbrains-mono` (latin subset, WOFF) | SIL Open Font License 1.1 — © The JetBrains Mono Project Authors |
 
 Satori converts text to glyph outlines, so exported SVGs look the same everywhere and contain no font references. Nothing is fetched from font CDNs or read from system fonts.
 
 ### Font packs and fallback
 
-| Pack | Files | Registered | Covers |
-| --- | --- | --- | --- |
-| `latin` | Inter 400/700 latin, JetBrains Mono 400/700 latin (115 KB) | always | Basic Latin, Latin-1, common punctuation (`LATIN_RANGES`) |
-| `cyrillic` | Inter 400/700 cyrillic (~20 KB) | opt-in | U+0400–045F and a few extras |
-| `greek` | Inter 400/700 greek (~20 KB) | opt-in | Greek and Coptic |
-| your own | any local font files via `pack.load` | opt-in | whatever ranges you declare |
+| Pack       | Files                                                      | Registered | Covers                                                    |
+| ---------- | ---------------------------------------------------------- | ---------- | --------------------------------------------------------- |
+| `latin`    | Inter 400/700 latin, JetBrains Mono 400/700 latin (115 KB) | always     | Basic Latin, Latin-1, common punctuation (`LATIN_RANGES`) |
+| `cyrillic` | Inter 400/700 cyrillic (~20 KB)                            | opt-in     | U+0400–045F and a few extras                              |
+| `greek`    | Inter 400/700 greek (~20 KB)                               | opt-in     | Greek and Coptic                                          |
+| your own   | any local font files via `pack.load`                       | opt-in     | whatever ranges you declare                               |
 
 `renderToSvg` collects the text in the resolved config, and `analyzeCoverage()` picks the registered packs that cover it; packs load only when needed and are part of the cache key. Characters no pack covers (for example CJK without a CJK pack) are left out of the drawing and listed in `result.fonts.missing`; the text still appears in `<title>`. Emoji are drawn only when an app sets `setEmojiProvider()` returning a local PNG/JPEG/WebP/GIF data URL (passed to Satori's `loadAdditionalAsset`); nothing is fetched remotely. Large families (Noto CJK, emoji sets) are deliberately not bundled — supply them as a custom pack from local files (`localFontLoader` in Node, your own same-origin URLs in the browser).
 

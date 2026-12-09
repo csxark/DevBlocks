@@ -4,25 +4,44 @@ import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { buildExport } from "@/export/composition";
 import { validateSvg } from "@devblocks/renderer-svg";
-import { useNodeAssets as useNodeFonts } from "@devblocks/renderer-svg/node";
+import { registerNodeAssets } from "@devblocks/renderer-svg/node";
 import { emptyProfile, parseConfig } from "../src/config";
 import { answers, cli, tempProject } from "./helpers";
 
-beforeAll(() => useNodeFonts());
+beforeAll(() => registerNodeAssets());
 
 let cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { await Promise.all(cleanups.map((c) => c())); cleanups = []; });
-async function project() { const p = await tempProject(); cleanups.push(p.cleanup); return p.dir; }
+afterEach(async () => {
+  await Promise.all(cleanups.map((c) => c()));
+  cleanups = [];
+});
+async function project() {
+  const p = await tempProject();
+  cleanups.push(p.cleanup);
+  return p.dir;
+}
 const readJson = async (f: string) => JSON.parse(await readFile(f, "utf8"));
 
 const profile = {
-  displayName: "Ada Lovelace", username: "ada", tagline: "Analytical engines", skills: ["TypeScript", "Rust"],
-  projects: [{ name: "engine", description: "Difference engine", url: "https://github.com/ada/engine", tags: ["Rust"] }],
+  displayName: "Ada Lovelace",
+  username: "ada",
+  tagline: "Analytical engines",
+  skills: ["TypeScript", "Rust"],
+  projects: [
+    {
+      name: "engine",
+      description: "Difference engine",
+      url: "https://github.com/ada/engine",
+      tags: ["Rust"],
+    },
+  ],
 };
 
 async function ready(components = "profile-hero,skill-matrix", theme = "github-dark") {
   const dir = await project();
-  expect((await cli(dir, ["init", "--defaults", "--theme", theme, "--components", components])).code).toBe(0);
+  expect(
+    (await cli(dir, ["init", "--defaults", "--theme", theme, "--components", components])).code,
+  ).toBe(0);
   await writeFile(path.join(dir, "devblocks.profile.json"), JSON.stringify(profile));
   return dir;
 }
@@ -33,10 +52,17 @@ describe("init", () => {
     const r = await cli(dir, ["init", "--defaults"]);
     expect(r.code).toBe(0);
     const config = await readJson(path.join(dir, "devblocks.config.json"));
-    expect(config).toMatchObject({ version: 1, theme: "github-dark", profile: "./devblocks.profile.json", output: { directory: "./assets/devblocks" } });
+    expect(config).toMatchObject({
+      version: 1,
+      theme: "github-dark",
+      profile: "./devblocks.profile.json",
+      output: { directory: "./assets/devblocks" },
+    });
     expect(config.components.map((c: { id: string }) => c.id)).toEqual(["profile-hero"]);
     const p = await readJson(path.join(dir, "devblocks.profile.json"));
-    expect(p.skills).toEqual([]); expect(p.projects).toEqual([]); expect(p.displayName).toBe("");
+    expect(p.skills).toEqual([]);
+    expect(p.projects).toEqual([]);
+    expect(p.displayName).toBe("");
     expect(await readdir(path.join(dir, "assets"))).toContain("devblocks");
   });
 
@@ -49,12 +75,23 @@ describe("init", () => {
 
   it("asks questions interactively", async () => {
     const dir = await project();
-    const r = await cli(dir, ["init"], answers(["Grace Hopper", "@grace", "nord", "terminal-intro, skill-matrix"]));
+    const r = await cli(
+      dir,
+      ["init"],
+      answers(["Grace Hopper", "@grace", "nord", "terminal-intro, skill-matrix"]),
+    );
     expect(r.code).toBe(0);
     const config = await readJson(path.join(dir, "devblocks.config.json"));
     expect(config.theme).toBe("nord");
-    expect(config.components.map((c: { id: string }) => c.id)).toEqual(["terminal-intro", "skill-matrix"]);
-    expect(await readJson(path.join(dir, "devblocks.profile.json"))).toMatchObject({ displayName: "Grace Hopper", username: "grace", githubUrl: "https://github.com/grace" });
+    expect(config.components.map((c: { id: string }) => c.id)).toEqual([
+      "terminal-intro",
+      "skill-matrix",
+    ]);
+    expect(await readJson(path.join(dir, "devblocks.profile.json"))).toMatchObject({
+      displayName: "Grace Hopper",
+      username: "grace",
+      githubUrl: "https://github.com/grace",
+    });
   });
 
   it("refuses to overwrite an existing config", async () => {
@@ -64,8 +101,12 @@ describe("init", () => {
   });
 
   it("rejects unknown themes and components", async () => {
-    expect((await cli(await project(), ["init", "--defaults", "--theme", "solarized"])).code).toBe(1);
-    expect((await cli(await project(), ["init", "--defaults", "--components", "hero"])).code).toBe(1);
+    expect((await cli(await project(), ["init", "--defaults", "--theme", "solarized"])).code).toBe(
+      1,
+    );
+    expect((await cli(await project(), ["init", "--defaults", "--components", "hero"])).code).toBe(
+      1,
+    );
   });
 
   it("writes nothing with --dry-run", async () => {
@@ -78,10 +119,15 @@ describe("init", () => {
 describe("add / remove / list", () => {
   it("adds several components in order and prevents duplicates", async () => {
     const dir = await ready("profile-hero");
-    expect((await cli(dir, ["add", "skill-matrix", "project-showcase", "terminal-intro"])).code).toBe(0);
+    expect(
+      (await cli(dir, ["add", "skill-matrix", "project-showcase", "terminal-intro"])).code,
+    ).toBe(0);
     const dup = await cli(dir, ["add", "skill-matrix"]);
-    expect(dup.code).toBe(0); expect(dup.err).toContain("already installed");
-    const ids = (await readJson(path.join(dir, "devblocks.config.json"))).components.map((c: { id: string }) => c.id);
+    expect(dup.code).toBe(0);
+    expect(dup.err).toContain("already installed");
+    const ids = (await readJson(path.join(dir, "devblocks.config.json"))).components.map(
+      (c: { id: string }) => c.id,
+    );
     expect(ids).toEqual(["profile-hero", "skill-matrix", "project-showcase", "terminal-intro"]);
   });
 
@@ -89,13 +135,16 @@ describe("add / remove / list", () => {
     const dir = await ready("profile-hero");
     expect((await cli(dir, ["add", "devblocks/maintainer-card"])).code).toBe(0);
     const bad = await cli(dir, ["add", "skills"]);
-    expect(bad.code).toBe(1); expect(bad.err).toContain("skill-matrix");
+    expect(bad.code).toBe(1);
+    expect(bad.err).toContain("skill-matrix");
   });
 
   it("--overwrite resets an installed component's props", async () => {
     const dir = await ready("profile-hero");
     const f = path.join(dir, "devblocks.config.json");
-    const c = await readJson(f); c.components[0].props = { tagline: "x" }; await writeFile(f, JSON.stringify(c));
+    const c = await readJson(f);
+    c.components[0].props = { tagline: "x" };
+    await writeFile(f, JSON.stringify(c));
     await cli(dir, ["add", "profile-hero", "--overwrite"]);
     expect((await readJson(f)).components[0].props).toEqual({});
   });
@@ -110,7 +159,11 @@ describe("add / remove / list", () => {
   it("removes only the named component", async () => {
     const dir = await ready("profile-hero,skill-matrix,terminal-intro");
     expect((await cli(dir, ["remove", "skill-matrix"])).code).toBe(0);
-    expect((await readJson(path.join(dir, "devblocks.config.json"))).components.map((c: { id: string }) => c.id)).toEqual(["profile-hero", "terminal-intro"]);
+    expect(
+      (await readJson(path.join(dir, "devblocks.config.json"))).components.map(
+        (c: { id: string }) => c.id,
+      ),
+    ).toEqual(["profile-hero", "terminal-intro"]);
     expect((await cli(dir, ["remove", "skill-matrix"])).code).toBe(1);
   });
 
@@ -120,7 +173,9 @@ describe("add / remove / list", () => {
     expect(components).toHaveLength(8);
     expect(components[0]).toHaveProperty("targets");
     const inst = await cli(await ready("terminal-intro"), ["list", "--installed", "--json"]);
-    expect(JSON.parse(inst.out).installed.map((c: { id: string }) => c.id)).toEqual(["terminal-intro"]);
+    expect(JSON.parse(inst.out).installed.map((c: { id: string }) => c.id)).toEqual([
+      "terminal-intro",
+    ]);
   });
 });
 
@@ -133,13 +188,23 @@ describe("validate", () => {
 
   it("reports unknown components, themes, bad props and unsafe paths", async () => {
     const dir = await ready();
-    await writeFile(path.join(dir, "devblocks.config.json"), JSON.stringify({
-      version: 1, theme: "nope", output: { directory: "../outside" },
-      components: [{ id: "hero-banner", props: {} }, { id: "skill-matrix", props: { columns: "three", bogus: 1 } }],
-    }));
+    await writeFile(
+      path.join(dir, "devblocks.config.json"),
+      JSON.stringify({
+        version: 1,
+        theme: "nope",
+        output: { directory: "../outside" },
+        components: [
+          { id: "hero-banner", props: {} },
+          { id: "skill-matrix", props: { columns: "three", bogus: 1 } },
+        ],
+      }),
+    );
     const r = await cli(dir, ["validate", "--json"]);
     expect(r.code).toBe(1);
-    const msgs = JSON.parse(r.out).issues.map((i: { message: string }) => i.message).join("\n");
+    const msgs = JSON.parse(r.out)
+      .issues.map((i: { message: string }) => i.message)
+      .join("\n");
     expect(msgs).toContain("Unknown theme “nope”");
     expect(msgs).toContain("Unknown component “hero-banner”");
     expect(msgs).toContain("outside the project folder");
@@ -158,14 +223,25 @@ describe("validate", () => {
   });
 
   it("keeps order, disabled entries and theme overrides when parsing", () => {
-    const r = parseConfig({ version: 1, theme: "nord", components: [{ id: "b", enabled: false }, { id: "a", theme: "dracula", props: { x: 1 } }] });
-    expect(r.ok && r.value.components).toEqual([{ id: "b", enabled: false, props: {} }, { id: "a", enabled: true, theme: "dracula", props: { x: 1 } }]);
+    const r = parseConfig({
+      version: 1,
+      theme: "nord",
+      components: [
+        { id: "b", enabled: false },
+        { id: "a", theme: "dracula", props: { x: 1 } },
+      ],
+    });
+    expect(r.ok && r.value.components).toEqual([
+      { id: "b", enabled: false, props: {} },
+      { id: "a", enabled: true, theme: "dracula", props: { x: 1 } },
+    ]);
     expect(parseConfig({ version: 0, theme: "nord" }).ok).toBe(false);
   });
 
   it("works when run with no project", async () => {
     const r = await cli(await project(), ["validate"]);
-    expect(r.code).toBe(1); expect(r.err).toContain("devblocks init");
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("devblocks init");
   });
 });
 
@@ -174,24 +250,34 @@ describe("build", () => {
     const dir = await ready("profile-hero,skill-matrix,terminal-intro");
     const f = path.join(dir, "devblocks.config.json");
     const c = await readJson(f);
-    c.components.push({ id: "profile-hero", enabled: true, theme: "github-light", props: { tagline: "Second" } });
+    c.components.push({
+      id: "profile-hero",
+      enabled: true,
+      theme: "github-light",
+      props: { tagline: "Second" },
+    });
     c.components[2].enabled = false;
     await writeFile(f, JSON.stringify(c));
     const r = await cli(dir, ["build", "--json"]);
     expect(r.code).toBe(0);
-    const files = (await readdir(path.join(dir, "assets/devblocks"))).filter((x) => x.endsWith(".svg")).sort();
+    const files = (await readdir(path.join(dir, "assets/devblocks")))
+      .filter((x) => x.endsWith(".svg"))
+      .sort();
     expect(files).toEqual(["profile-hero-2.svg", "profile-hero.svg", "skill-matrix.svg"]);
     for (const file of files) {
       const svg = await readFile(path.join(dir, "assets/devblocks", file), "utf8");
       expect(validateSvg(svg).errors).toEqual([]);
     }
-    expect(JSON.parse(r.out).items.find((i: { id: string }) => i.id === "terminal-intro").status).toBe("skipped");
+    expect(
+      JSON.parse(r.out).items.find((i: { id: string }) => i.id === "terminal-intro").status,
+    ).toBe("skipped");
   });
 
   it("applies the configured theme", async () => {
     const dark = await ready("profile-hero", "dracula");
     const light = await ready("profile-hero", "github-light");
-    await cli(dark, ["build"]); await cli(light, ["build"]);
+    await cli(dark, ["build"]);
+    await cli(light, ["build"]);
     const a = await readFile(path.join(dark, "assets/devblocks/profile-hero.svg"), "utf8");
     const b = await readFile(path.join(light, "assets/devblocks/profile-hero.svg"), "utf8");
     expect(a).not.toBe(b);
@@ -199,9 +285,14 @@ describe("build", () => {
   });
 
   it("produces exactly the same SVG as the web app export for the same input", async () => {
-    const dir = await ready("profile-hero,skill-matrix,project-showcase,terminal-intro", "tokyo-night");
+    const dir = await ready(
+      "profile-hero,skill-matrix,project-showcase,terminal-intro",
+      "tokyo-night",
+    );
     await cli(dir, ["build"]);
-    const blocks = ["profile-hero", "skill-matrix", "project-showcase", "terminal-intro"].map((slug, i) => ({ id: String(i), slug, themeId: "tokyo-night", config: {} }));
+    const blocks = ["profile-hero", "skill-matrix", "project-showcase", "terminal-intro"].map(
+      (slug, i) => ({ id: String(i), slug, themeId: "tokyo-night", config: {} }),
+    );
     const fullProfile = { ...emptyProfile, ...profile };
     const web = await buildExport(blocks, fullProfile);
     for (const asset of web.assets) {
@@ -215,10 +306,14 @@ describe("build", () => {
     await writeFile(path.join(dir, "assets/devblocks/skill-matrix.svg"), "<svg>mine</svg>");
     const first = await cli(dir, ["build"]);
     expect(first.code).toBe(1);
-    expect(await readFile(path.join(dir, "assets/devblocks/skill-matrix.svg"), "utf8")).toBe("<svg>mine</svg>");
+    expect(await readFile(path.join(dir, "assets/devblocks/skill-matrix.svg"), "utf8")).toBe(
+      "<svg>mine</svg>",
+    );
     expect((await cli(dir, ["build", "--overwrite"])).code).toBe(0);
     const again = await cli(dir, ["build", "--json"]);
-    expect(JSON.parse(again.out).items.every((i: { status: string }) => i.status === "unchanged")).toBe(true);
+    expect(
+      JSON.parse(again.out).items.every((i: { status: string }) => i.status === "unchanged"),
+    ).toBe(true);
   });
 
   it("writes nothing with --dry-run", async () => {
@@ -262,13 +357,16 @@ describe("build", () => {
   it("refuses a profile path outside the project", async () => {
     const dir = await ready();
     const f = path.join(dir, "devblocks.config.json");
-    const c = await readJson(f); c.profile = "../../etc/passwd"; await writeFile(f, JSON.stringify(c));
+    const c = await readJson(f);
+    c.profile = "../../etc/passwd";
+    await writeFile(f, JSON.stringify(c));
     expect((await cli(dir, ["build"])).code).toBe(1);
   });
 });
 
 describe("sync", () => {
-  const README = "# Hello\n\n[![badge](https://img.shields.io/badge/x-y-green)](https://x.dev)\n\n## Notes\nKeep me.\n";
+  const README =
+    "# Hello\n\n[![badge](https://img.shields.io/badge/x-y-green)](https://x.dev)\n\n## Notes\nKeep me.\n";
 
   it("adds a managed section and preserves everything else", async () => {
     const dir = await ready();
@@ -285,7 +383,10 @@ describe("sync", () => {
 
   it("replaces only the managed section on later runs", async () => {
     const dir = await ready();
-    await writeFile(path.join(dir, "README.md"), "Top\n<!-- devblocks:start -->\nold\n<!-- devblocks:end -->\nBottom\n");
+    await writeFile(
+      path.join(dir, "README.md"),
+      "Top\n<!-- devblocks:start -->\nold\n<!-- devblocks:end -->\nBottom\n",
+    );
     await cli(dir, ["sync", "--yes"]);
     const out = await readFile(path.join(dir, "README.md"), "utf8");
     expect(out.startsWith("Top\n<!-- devblocks:start -->")).toBe(true);
@@ -307,7 +408,8 @@ describe("sync", () => {
     const dir = await ready();
     await writeFile(path.join(dir, "README.md"), README);
     const ci = await cli(dir, ["sync"]);
-    expect(ci.code).toBe(1); expect(ci.err).toContain("--yes");
+    expect(ci.code).toBe(1);
+    expect(ci.err).toContain("--yes");
     expect((await cli(dir, ["sync"], answers([], [false]))).code).toBe(1);
     expect(await readFile(path.join(dir, "README.md"), "utf8")).toBe(README);
     expect((await cli(dir, ["sync"], answers([], [true]))).code).toBe(0);
@@ -337,6 +439,8 @@ describe("program", () => {
   it("--quiet prints nothing on success", async () => {
     const dir = await project();
     const r = await cli(dir, ["init", "--defaults", "--quiet"]);
-    expect(r.code).toBe(0); expect(r.out).toBe(""); expect(r.err).toBe("");
+    expect(r.code).toBe(0);
+    expect(r.out).toBe("");
+    expect(r.err).toBe("");
   });
 });

@@ -1,25 +1,30 @@
-import { z } from "zod";
+import { GithubContributionError } from "./client/errors.ts";
+import { createCacheStore } from "./cache/index.ts";
+import { executeGithubGraphql } from "./graphql/client.ts";
+import { CONTRIBUTION_CALENDAR_QUERY } from "./graphql/queries/contribution-calendar.ts";
 import {
-  contributionCalendarSnapshotSchema,
-  type ContributionCalendarSnapshot,
-} from "@devblocks/core";
+  dateSchema,
+  githubContributionCalendarSchema,
+  graphqlContributionResponseSchema,
+  usernameSchema,
+} from "./schemas/index.ts";
+import type {
+  GithubContributionCalendar,
+  GithubContributionRateLimit,
+  GithubContributionResult,
+} from "./types/index.ts";
+
+export { GithubContributionError } from "./client/errors.ts";
+export { githubContributionCalendarSchema } from "./schemas/index.ts";
+export type {
+  GithubContributionCalendar,
+  GithubContributionRateLimit,
+  GithubContributionResult,
+} from "./types/index.ts";
 
 export const GITHUB_CONTRIBUTION_CACHE_TTL_MS = 6 * 60 * 60_000;
 export const GITHUB_CONTRIBUTION_CACHE_STALE_MS = 7 * 24 * 60 * 60_000;
 
-const usernameSchema = z
-  .string()
-  .min(1)
-  .max(39)
-  .regex(/^(?:[a-zA-Z0-9]|[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,37}[a-zA-Z0-9])$/);
-const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const contributionLevelSchema = z.enum([
-  "NONE",
-  "FIRST_QUARTILE",
-  "SECOND_QUARTILE",
-  "THIRD_QUARTILE",
-  "FOURTH_QUARTILE",
-]);
 const levelValues = {
   NONE: 0,
   FIRST_QUARTILE: 1,
@@ -28,93 +33,25 @@ const levelValues = {
   FOURTH_QUARTILE: 4,
 } as const;
 
-export const githubContributionCalendarSchema = contributionCalendarSnapshotSchema;
-
-export type GithubContributionCalendar = ContributionCalendarSnapshot;
-export type GithubContributionRateLimit = {
-  limit?: number;
-  remaining?: number;
-  resetAt?: string;
-  cost?: number;
-};
-export type GithubContributionResult = {
-  calendar: GithubContributionCalendar;
-  rateLimit: GithubContributionRateLimit;
-};
-
-const graphqlResponseSchema = z.object({
-  data: z
-    .object({
-      user: z
-        .object({
-          login: usernameSchema,
-          contributionsCollection: z.object({
-            contributionCalendar: z.object({
-              totalContributions: z.number().int().nonnegative(),
-              weeks: z
-                .array(
-                  z.object({
-                    firstDay: dateSchema,
-                    contributionDays: z
-                      .array(
-                        z.object({
-                          date: dateSchema,
-                          contributionCount: z.number().int().nonnegative(),
-                          contributionLevel: contributionLevelSchema,
-                          weekday: z.number().int().min(0).max(6),
-                        }),
-                      )
-                      .max(7),
-                  }),
-                )
-                .max(54),
-            }),
-            totalCommitContributions: z.number().int().nonnegative(),
-            totalIssueContributions: z.number().int().nonnegative(),
-            totalPullRequestContributions: z.number().int().nonnegative(),
-          }),
-        })
-        .nullable(),
-      rateLimit: z
-        .object({
-          limit: z.number().optional(),
-          remaining: z.number().optional(),
-          resetAt: z.string().datetime({ offset: true }).optional(),
-          cost: z.number().optional(),
-        })
-        .optional(),
-    })
-    .optional(),
-  errors: z
-    .array(z.object({ message: z.string(), type: z.string().optional() }).passthrough())
-    .optional(),
-});
-
 type CacheEntry = {
   calendar: GithubContributionCalendar;
   rateLimit: GithubContributionRateLimit;
   storedAt: number;
 };
-type GithubContributionProviderOptions = {
-  token: string;
-  fetch?: typeof fetch;
-  ttlMs?: number;
-  staleMs?: number;
-  now?: () => number;
-  cache?: Map<string, CacheEntry>;
-  pending?: Map<string, Promise<GithubContributionResult>>;
-};
 
-export class GithubContributionError extends Error {
-  constructor(
-    message: string,
-    readonly status?: number,
-    readonly rateLimit: GithubContributionRateLimit = {},
-  ) {
-    super(message);
-    this.name = "GithubContributionError";
-  }
-}
+export type GithubContributionProviderOptions = {
+  token: string;
+  fetch?: typeof fetch | undefined;
+  endpoint?: string | undefined;
+  apiVersion?: string | undefined;
+  timeoutMs?: number | undefined;
+  maxResponseBytes?: number | undefined;
+  ttlMs?: number | undefined;
+  staleMs?: number | undefined;
+  now?: (() => number) | undefined;
+  cache?: Map<string, CacheEntry> | undefined;
+  pending?: Map<string, Promise<GithubContributionResult>> | undefined;
+};
 
 function defaultRange(now: number): { from: string; to: string } {
   const end = new Date(now);
@@ -123,7 +60,7 @@ function defaultRange(now: number): { from: string; to: string } {
 }
 
 function normalizeRange(
-  options: { from?: string; to?: string },
+  options: { from?: string | undefined; to?: string | undefined },
   now: number,
 ): { from: string; to: string } {
   const defaults = defaultRange(now);
@@ -152,16 +89,19 @@ function normalizeRange(
 export function createGithubGraphqlContributionProvider(
   options: GithubContributionProviderOptions,
 ) {
-  const fetcher = options.fetch ?? fetch;
   const now = options.now ?? Date.now;
   const ttlMs = options.ttlMs ?? GITHUB_CONTRIBUTION_CACHE_TTL_MS;
   const staleMs = options.staleMs ?? GITHUB_CONTRIBUTION_CACHE_STALE_MS;
-  const cache = options.cache ?? new Map<string, CacheEntry>();
+  const cache = createCacheStore<CacheEntry>(options.cache);
   const pending = options.pending ?? new Map<string, Promise<GithubContributionResult>>();
 
   const getContributionCalendar = async (
     usernameInput: string,
-    rangeOptions: { from?: string; to?: string } = {},
+    rangeOptions: {
+      from?: string | undefined;
+      to?: string | undefined;
+      signal?: AbortSignal | undefined;
+    } = {},
   ): Promise<GithubContributionResult> => {
     const username = usernameSchema.parse(usernameInput);
     const range = normalizeRange(rangeOptions, now());
@@ -175,11 +115,11 @@ export function createGithubGraphqlContributionProvider(
       };
     }
     if (cached && age >= 0 && age < staleMs) {
-      void perform(username, range, key).catch(() => undefined);
+      void perform(username, range, key, rangeOptions.signal).catch(() => undefined);
       return { calendar: { ...cached.calendar, status: "stale" }, rateLimit: cached.rateLimit };
     }
     try {
-      return await perform(username, range, key);
+      return await perform(username, range, key, rangeOptions.signal);
     } catch (error) {
       if (cached && now() - cached.storedAt >= 0 && now() - cached.storedAt < staleMs) {
         return { calendar: { ...cached.calendar, status: "stale" }, rateLimit: cached.rateLimit };
@@ -192,108 +132,49 @@ export function createGithubGraphqlContributionProvider(
     username: string,
     range: { from: string; to: string },
     key: string,
+    signal?: AbortSignal,
   ): Promise<GithubContributionResult> => {
     const running = pending.get(key);
     if (running) return running;
     const task = (async () => {
-      let response: Response;
-      try {
-        response = await fetcher("https://api.github.com/graphql", {
-          method: "POST",
-          headers: {
-            Accept: "application/vnd.github+json",
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${options.token}`,
-          },
-          body: JSON.stringify({
-            query: `query ContributionCalendar($login: String!, $from: DateTime!, $to: DateTime!) {
-              user(login: $login) {
-                login
-                contributionsCollection(from: $from, to: $to) {
-                  contributionCalendar {
-                    totalContributions
-                    weeks {
-                      firstDay
-                      contributionDays { date contributionCount contributionLevel weekday }
-                    }
-                  }
-                  totalCommitContributions
-                  totalIssueContributions
-                  totalPullRequestContributions
-                }
-              }
-              rateLimit { limit remaining resetAt cost }
-            }`,
-            variables: {
-              login: username,
-              from: `${range.from}T00:00:00Z`,
-              to: `${range.to}T23:59:59Z`,
-            },
-          }),
-        });
-      } catch {
-        throw new GithubContributionError("Could not reach the GitHub GraphQL API.");
-      }
+      const { payload, rateLimit, status } = await executeGithubGraphql(
+        {
+          token: options.token,
+          fetch: options.fetch,
+          endpoint: options.endpoint,
+          apiVersion: options.apiVersion,
+          timeoutMs: options.timeoutMs,
+          maxResponseBytes: options.maxResponseBytes,
+        },
+        CONTRIBUTION_CALENDAR_QUERY,
+        {
+          login: username,
+          from: `${range.from}T00:00:00Z`,
+          to: `${range.to}T23:59:59Z`,
+        },
+        graphqlContributionResponseSchema,
+        signal,
+      );
 
-      const readNumber = (name: string) => {
-        const value = response.headers.get(name);
-        return value !== null && value !== "" && Number.isFinite(Number(value))
-          ? Number(value)
-          : undefined;
-      };
-      const reset = readNumber("x-ratelimit-reset");
-      const limit = readNumber("x-ratelimit-limit");
-      const remaining = readNumber("x-ratelimit-remaining");
-      const cost = readNumber("x-ratelimit-cost");
-      const rateLimit: GithubContributionRateLimit = {
-        ...(limit !== undefined ? { limit } : {}),
-        ...(remaining !== undefined ? { remaining } : {}),
-        ...(reset !== undefined ? { resetAt: new Date(reset * 1000).toISOString() } : {}),
-        ...(cost !== undefined ? { cost } : {}),
-      };
-      if (!response.ok) {
-        const retryAfter = response.headers.get("retry-after");
+      // GitHub GraphQL can return HTTP 200 alongside an errors array.
+      if (payload.errors?.length) {
+        const error = payload.errors[0]!;
+        const errStatus = error.type === "RATE_LIMITED" ? 403 : undefined;
         throw new GithubContributionError(
-          `GitHub GraphQL request failed (${response.status})${retryAfter ? `; retry after ${retryAfter} seconds` : ""}.`,
-          response.status,
-          rateLimit,
-        );
-      }
-
-      let raw: unknown;
-      try {
-        raw = await response.json();
-      } catch {
-        throw new GithubContributionError(
-          "GitHub returned malformed GraphQL JSON.",
-          response.status,
-          rateLimit,
-        );
-      }
-      const parsed = graphqlResponseSchema.safeParse(raw);
-      if (!parsed.success) {
-        throw new GithubContributionError(
-          "GitHub returned an unexpected contribution response.",
-          response.status,
-          rateLimit,
-        );
-      }
-      if (parsed.data.errors?.length) {
-        const error = parsed.data.errors[0]!;
-        const status = error.type === "RATE_LIMITED" ? 403 : undefined;
-        throw new GithubContributionError(
-          status
+          errStatus
             ? "GitHub GraphQL rate limit reached."
             : "GitHub could not provide this contribution calendar.",
-          status,
+          errStatus,
           rateLimit,
         );
       }
-      const user = parsed.data.data?.user;
+
+      const user = payload.data?.user;
       if (!user) throw new GithubContributionError("GitHub user was not found.", 404, rateLimit);
       if (user.login.toLowerCase() !== username.toLowerCase()) {
         throw new GithubContributionError("GitHub returned data for a different account.");
       }
+
       const collection = user.contributionsCollection;
       const fetchedAt = new Date(now()).toISOString();
       const calendarResult = githubContributionCalendarSchema.safeParse({
@@ -316,6 +197,7 @@ export function createGithubGraphqlContributionProvider(
           })),
         })),
       });
+
       if (!calendarResult.success) {
         const integrityFailure = calendarResult.error.issues.some(
           (issue) =>
@@ -326,29 +208,29 @@ export function createGithubGraphqlContributionProvider(
           integrityFailure
             ? "GitHub returned an internally inconsistent contribution calendar."
             : "GitHub returned an unexpected contribution response.",
-          response.status,
+          status,
           rateLimit,
         );
       }
+
       const calendar = calendarResult.data;
       const currentRateLimit: GithubContributionRateLimit = {
         ...rateLimit,
-        ...(parsed.data.data?.rateLimit?.limit !== undefined
-          ? { limit: parsed.data.data.rateLimit.limit }
+        ...(payload.data?.rateLimit?.limit !== undefined
+          ? { limit: payload.data.rateLimit.limit }
           : {}),
-        ...(parsed.data.data?.rateLimit?.remaining !== undefined
-          ? { remaining: parsed.data.data.rateLimit.remaining }
+        ...(payload.data?.rateLimit?.remaining !== undefined
+          ? { remaining: payload.data.rateLimit.remaining }
           : {}),
-        ...(parsed.data.data?.rateLimit?.resetAt
-          ? { resetAt: parsed.data.data.rateLimit.resetAt }
-          : {}),
-        ...(parsed.data.data?.rateLimit?.cost !== undefined
-          ? { cost: parsed.data.data.rateLimit.cost }
+        ...(payload.data?.rateLimit?.resetAt ? { resetAt: payload.data.rateLimit.resetAt } : {}),
+        ...(payload.data?.rateLimit?.cost !== undefined
+          ? { cost: payload.data.rateLimit.cost }
           : {}),
       };
       cache.set(key, { calendar, rateLimit: currentRateLimit, storedAt: now() });
       return { calendar, rateLimit: currentRateLimit };
     })();
+
     pending.set(key, task);
     try {
       return await task;

@@ -12,7 +12,10 @@ export const workspaceAliases = [
   { find: /^@devblocks\/github$/, replacement: p("github/src/index.ts") },
   { find: /^@devblocks\/registry$/, replacement: p("registry/src/index.ts") },
   { find: /^@devblocks\/renderer-svg$/, replacement: p("renderer-svg/src/index.ts") },
-  { find: /^@devblocks\/renderer-svg\/browser$/, replacement: p("renderer-svg/src/browser/index.ts") },
+  {
+    find: /^@devblocks\/renderer-svg\/browser$/,
+    replacement: p("renderer-svg/src/browser/index.ts"),
+  },
   { find: /^@devblocks\/renderer-svg\/node$/, replacement: p("renderer-svg/src/node/index.ts") },
   { find: /^@devblocks\/renderer-svg\/data-url$/, replacement: p("renderer-svg/src/data-url.ts") },
   { find: /^@devblocks\/react$/, replacement: p("react/src/index.ts") },

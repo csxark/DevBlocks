@@ -141,4 +141,3 @@ export interface TechnologyStackProps extends BlockBaseProps {
   /** Show headings Default: true. */
   showHeadings?: boolean;
 }
-

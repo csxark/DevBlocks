@@ -6,7 +6,7 @@ import {
   serializeManifestCanonical,
   sha256Hex,
 } from "@devblocks/registry";
-import { open, waitForSvg } from "./helpers";
+import { open, expectNoHorizontalOverflow, waitForSvg } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -17,9 +17,56 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("community gallery search, filters, detail view, theme switching, and playground integration", async ({ page }) => {
+test("community gallery discoverability across desktop nav, mobile nav, components registry, and command search", async ({
+  page,
+}) => {
+  // Desktop navigation
+  await open(page, "/");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Community" })
+    .click();
+  await expect(page).toHaveURL(/\/community/);
+  await expect(
+    page.getByRole("heading", { name: /Community presets & compositions/i }),
+  ).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  // Component registry entry point
+  await open(page, "/components");
+  await page.getByRole("link", { name: "Explore Community Registry" }).click();
+  await expect(page).toHaveURL(/\/community/);
+
+  // Command search (⌘K / Search button)
+  await open(page, "/");
+  await page
+    .getByRole("button", { name: /Search/ })
+    .first()
+    .click();
+  await page.getByPlaceholder("Search components and pages…").fill("Community Registry");
+  await page.getByRole("option", { name: "Community Registry" }).click();
+  await expect(page).toHaveURL(/\/community/);
+
+  // Mobile navigation
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "/");
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page
+    .getByRole("navigation", { name: "Mobile" })
+    .getByRole("link", { name: "Community" })
+    .click();
+  await expect(page).toHaveURL(/\/community/);
+  await expectNoHorizontalOverflow(page);
+});
+
+test("community gallery search, filters, detail view, theme switching, and playground integration", async ({
+  page,
+}) => {
   await open(page, "/community");
-  await expect(page.getByRole("heading", { name: /Community presets & compositions/i })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Community presets & compositions/i }),
+  ).toBeVisible();
   await expect(page.getByText(/Local Examples Notice/i)).toBeVisible();
 
   // Search and filter by type
@@ -36,7 +83,10 @@ test("community gallery search, filters, detail view, theme switching, and playg
   // Open detail page for preset
   await page.getByRole("combobox", { name: "Artifact type" }).click();
   await page.getByRole("option", { name: "All artifact types" }).click();
-  await page.getByTestId("community-card-community.neon-profile").getByRole("link", { name: /Inspect/i }).click();
+  await page
+    .getByTestId("community-card-community.neon-profile")
+    .getByRole("link", { name: /Inspect/i })
+    .click();
   await expect(page).toHaveURL(/\/community\/community\.neon-profile/);
   await expect(page.getByRole("heading", { name: "Neon Profile Hero", level: 1 })).toBeVisible();
   await expect(page.getByText(/content consistency/i)).toBeVisible();
@@ -67,7 +117,9 @@ test("community gallery search, filters, detail view, theme switching, and playg
   await expect(page.getByText("Community (Installed)")).toBeVisible();
 });
 
-test("mocked remote registry discovery, unavailable state, and local manifest validator", async ({ page }) => {
+test("mocked remote registry discovery, unavailable state, and local manifest validator", async ({
+  page,
+}) => {
   const remotePreset = structuredClone(SAMPLE_PRESETS[0]!);
   remotePreset.id = "remote.aurora-hero";
   remotePreset.slug = "aurora-hero";
@@ -103,7 +155,11 @@ test("mocked remote registry discovery, unavailable state, and local manifest va
       return;
     }
     if (url.endsWith("/registry.json")) {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(remoteIndex) });
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(remoteIndex),
+      });
       return;
     }
     if (url.endsWith("/manifest.json")) {
@@ -116,7 +172,9 @@ test("mocked remote registry discovery, unavailable state, and local manifest va
   await open(page, "/community");
   await page.getByRole("button", { name: /Registry sources/i }).click();
   await page.getByLabel("Alias").fill("aurora");
-  await page.getByLabel("Registry Index URL (HTTPS)").fill("https://registry.example.test/registry.json");
+  await page
+    .getByLabel("Registry Index URL (HTTPS)")
+    .fill("https://registry.example.test/registry.json");
   await page.getByRole("button", { name: /Add registry/i }).click();
 
   await expect(page.getByText("1 artifacts", { exact: true })).toBeVisible();

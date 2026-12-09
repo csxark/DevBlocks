@@ -15,7 +15,16 @@ const basePreset = () => structuredClone(SAMPLE_PRESETS[0]!);
 
 describe("community registry security", () => {
   it("rejects arbitrary executable JS fields and unknown keys", () => {
-    for (const key of ["script", "eval", "function", "code", "render", "postinstall", "jsx", "unknownExtra"]) {
+    for (const key of [
+      "script",
+      "eval",
+      "function",
+      "code",
+      "render",
+      "postinstall",
+      "jsx",
+      "unknownExtra",
+    ]) {
       const m = { ...basePreset(), [key]: "console.log(1)" };
       const res = validateManifestObject(m);
       expect(res.valid, key).toBe(false);
@@ -81,11 +90,24 @@ describe("community registry security", () => {
   });
 
   it("prevents cross-origin and traversal manifestPath resolution", () => {
-    expect(resolveManifestUrl("https://registry.example.org/v1/registry.json", "../secret.json").ok).toBe(false);
-    expect(resolveManifestUrl("https://registry.example.org/v1/registry.json", "/abs.json").ok).toBe(false);
-    expect(resolveManifestUrl("https://registry.example.org/v1/registry.json", "https://evil.org/m.json").ok).toBe(false);
-    const ok = resolveManifestUrl("https://registry.example.org/v1/registry.json", "components/neon/manifest.json");
-    expect(ok).toEqual({ ok: true, url: "https://registry.example.org/v1/components/neon/manifest.json" });
+    expect(
+      resolveManifestUrl("https://registry.example.org/v1/registry.json", "../secret.json").ok,
+    ).toBe(false);
+    expect(
+      resolveManifestUrl("https://registry.example.org/v1/registry.json", "/abs.json").ok,
+    ).toBe(false);
+    expect(
+      resolveManifestUrl("https://registry.example.org/v1/registry.json", "https://evil.org/m.json")
+        .ok,
+    ).toBe(false);
+    const ok = resolveManifestUrl(
+      "https://registry.example.org/v1/registry.json",
+      "components/neon/manifest.json",
+    );
+    expect(ok).toEqual({
+      ok: true,
+      url: "https://registry.example.org/v1/components/neon/manifest.json",
+    });
   });
 
   it("blocks HTTP redirects, oversized responses, malformed hashes, and never sends credentials", async () => {
@@ -157,15 +179,38 @@ describe("community registry security", () => {
     expect(a.ok && b.ok).toBe(true);
 
     shouldFail = true;
-    const staleRes = await client.fetchIndex("https://registry.example.org/registry.json", {
+    const res = await client.fetchIndex("https://registry.example.org/registry.json", {
       refresh: true,
       allowStaleOnError: true,
       now: 5000,
     });
-    expect(staleRes.ok).toBe(true);
-    if (staleRes.ok) {
-      expect(staleRes.stale).toBe(true);
-      expect(staleRes.fromCache).toBe(true);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.stale).toBe(true);
+      expect(res.fromCache).toBe(true);
     }
+  });
+
+  it("rejects malformed hashes, unsafe asset URLs in props, and security-override attempts", () => {
+    const malformedHashRes = validateManifestJson(serializeManifestCanonical(SAMPLE_PRESETS[0]!), {
+      expectedSha256: "not-a-valid-sha256",
+    });
+    expect(malformedHashRes.valid).toBe(false);
+    expect(malformedHashRes.issues.some((i) => i.code === "MALFORMED_HASH")).toBe(true);
+
+    const httpAsset = basePreset();
+    httpAsset.props = { avatarUrl: "http://127.0.0.1/avatar.png" };
+    const httpRes = validateManifestObject(httpAsset);
+    expect(httpRes.valid).toBe(false);
+    expect(httpRes.issues.some((i) => i.code === "UNSAFE_ASSET_URL")).toBe(true);
+
+    const overrideAttempt = basePreset();
+    overrideAttempt.props = { renderer: "custom-untrusted", allowScripts: true };
+    const ovRes = validateManifestObject(overrideAttempt);
+    expect(ovRes.valid).toBe(false);
+    expect(ovRes.issues.some((i) => i.code === "UNKNOWN_PROPERTY")).toBe(true);
+
+    const urlDep = { ...basePreset(), dependencies: ["https://cdn.example.org/evil.js"] };
+    expect(validateManifestObject(urlDep).valid).toBe(false);
   });
 });

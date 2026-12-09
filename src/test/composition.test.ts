@@ -5,7 +5,12 @@ import { MODE_WIDTH } from "@/components/playground/Canvas";
 import { defaultProfile } from "@/profile/defaults";
 import type { PlaygroundBlock } from "@devblocks/core";
 
-const b = (id: string, slug = "profile-hero"): PlaygroundBlock => ({ id, slug, themeId: "nord", config: { background: "grid", accent: "" } });
+const b = (id: string, slug = "profile-hero"): PlaygroundBlock => ({
+  id,
+  slug,
+  themeId: "nord",
+  config: { background: "grid", accent: "" },
+});
 
 describe("composition operations", () => {
   it("reorders blocks and ignores moves past the ends", () => {
@@ -64,7 +69,10 @@ describe("local persistence", () => {
     expect(C.parseLibrary(JSON.parse(JSON.stringify(lib)))).toEqual(lib);
   });
   it("migrates the Phase 1 format and drops its sample values", () => {
-    const lib = C.parseLibrary(undefined, { blocks: [{ ...b("a"), config: { name: "Ada Okafor" } }], selectedId: "a" });
+    const lib = C.parseLibrary(undefined, {
+      blocks: [{ ...b("a"), config: { name: "Ada Okafor" } }],
+      selectedId: "a",
+    });
     expect(lib?.compositions[0]!.blocks[0]!.config).toEqual({});
   });
   it("rejects corrupt data", () => {
@@ -82,13 +90,20 @@ describe("composition export", () => {
   const bs = [b("a"), b("b", "developer-stats")];
   it("README references relative SVG assets with alt text, one per block", async () => {
     const out = await buildExport(bs, defaultProfile, { assetDir: "assets/profile" });
-    expect(out.assets.map((a) => a.path)).toEqual(["assets/profile/profile-hero.svg", "assets/profile/developer-stats.svg"]);
+    expect(out.assets.map((a) => a.path)).toEqual([
+      "assets/profile/profile-hero.svg",
+      "assets/profile/developer-stats.svg",
+    ]);
     expect(out.readme).toContain("![Ark Tandon — @csxark](./assets/profile/profile-hero.svg)");
     expect(out.readme).toContain("Sample data · not live");
   });
   it("defaults to assets/devblocks and numbers repeated components in order", async () => {
     const out = await buildExport([b("a"), b("b", "skill-matrix"), b("c")], defaultProfile);
-    expect(out.assets.map((a) => a.path)).toEqual(["assets/devblocks/profile-hero.svg", "assets/devblocks/skill-matrix.svg", "assets/devblocks/profile-hero-2.svg"]);
+    expect(out.assets.map((a) => a.path)).toEqual([
+      "assets/devblocks/profile-hero.svg",
+      "assets/devblocks/skill-matrix.svg",
+      "assets/devblocks/profile-hero-2.svg",
+    ]);
   });
   it("uses the current profile data", async () => {
     const out = await buildExport(bs, { ...defaultProfile, displayName: "Changed" });

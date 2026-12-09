@@ -10,6 +10,14 @@ import { terminalIntroSvg } from "./terminal-intro.tsx";
 
 /** Registry of trusted SVG renderers, keyed by RegistryComponent.meta.id. Only these produce SVG markup. */
 export const svgRenderers: ReadonlyMap<string, SvgComponentRenderer> = new Map(
-  [profileHeroSvg, developerStatsSvg, skillMatrixSvg, projectShowcaseSvg, contributionTimelineSvg, terminalIntroSvg, maintainerCardSvg, techStackGridSvg]
-    .map((r) => [r.componentId, r]),
+  [
+    profileHeroSvg,
+    developerStatsSvg,
+    skillMatrixSvg,
+    projectShowcaseSvg,
+    contributionTimelineSvg,
+    terminalIntroSvg,
+    maintainerCardSvg,
+    techStackGridSvg,
+  ].map((r) => [r.componentId, r]),
 );

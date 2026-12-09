@@ -12,7 +12,10 @@ test("search, filter and open a component", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Profile Hero/ })).toHaveCount(0);
   await page.getByLabel("Sort").click();
   await page.getByRole("option", { name: "Name A–Z" }).click();
-  await page.getByRole("link", { name: /Skill Matrix/ }).first().click();
+  await page
+    .getByRole("link", { name: /Skill Matrix/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/components\/skill-matrix/);
   await expect(page.getByRole("heading", { name: "Skill Matrix", level: 1 })).toBeVisible();
   await expect(page.getByText("MIT").first()).toBeVisible();

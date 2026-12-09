@@ -22,7 +22,9 @@ async function runSmokeTest(baseInput, cookie) {
     ) {
       throw new Error("The base URL must use HTTPS, except for a local development server.");
     }
-    if (!/^(__Host-devblocks_github_session|devblocks_github_session)=[A-Za-z0-9_-]{43}$/.test(cookie)) {
+    if (
+      !/^(__Host-devblocks_github_session|devblocks_github_session)=[A-Za-z0-9_-]{43}$/.test(cookie)
+    ) {
       throw new Error("The session cookie must be an opaque DevBlocks GitHub session cookie.");
     }
 
@@ -66,8 +68,7 @@ async function runSmokeTest(baseInput, cookie) {
     if (
       calendar["source"] !== "github" ||
       typeof calendar["username"] !== "string" ||
-      (expectedUsername &&
-        calendar["username"].toLowerCase() !== expectedUsername.toLowerCase()) ||
+      (expectedUsername && calendar["username"].toLowerCase() !== expectedUsername.toLowerCase()) ||
       calendar["from"] !== from ||
       calendar["to"] !== to ||
       calendar["status"] !== "fresh" ||
@@ -127,9 +128,8 @@ async function runSmokeTest(baseInput, cookie) {
       throw new Error("Daily contribution counts do not match the calendar total.");
     }
 
-    const rateLimit = isRecord(payload) && isRecord(payload["rateLimit"])
-      ? payload["rateLimit"]
-      : {};
+    const rateLimit =
+      isRecord(payload) && isRecord(payload["rateLimit"]) ? payload["rateLimit"] : {};
     console.log(
       JSON.stringify({
         ok: true,
@@ -138,8 +138,9 @@ async function runSmokeTest(baseInput, cookie) {
         fetchedAt: calendar["fetchedAt"],
         dayCount,
         totalContributions: calendar["totalContributions"],
-        rateLimitRemaining:
-          Number.isInteger(rateLimit["remaining"]) ? rateLimit["remaining"] : null,
+        rateLimitRemaining: Number.isInteger(rateLimit["remaining"])
+          ? rateLimit["remaining"]
+          : null,
       }),
     );
   } catch (error) {

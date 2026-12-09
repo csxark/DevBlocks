@@ -205,6 +205,37 @@ describe("GitHub REST provider", () => {
     });
   });
 
+  it("fails fast instead of stalling when x-ratelimit-reset is far in the future", async () => {
+    const sleep = vi.fn(async () => {});
+    const fetcher = vi.fn(async () =>
+      response(
+        { message: "rate limited" },
+        {
+          "x-ratelimit-limit": "60",
+          "x-ratelimit-remaining": "0",
+          "x-ratelimit-reset": "2000000000",
+          "retry-after": "0",
+        },
+        429,
+      ),
+    );
+    const provider = createGithubRestProvider({
+      fetch: fetcher as unknown as typeof fetch,
+      sleep,
+    });
+    await expect(provider.getUserProfile("octocat")).rejects.toMatchObject({
+      status: 429,
+      rateLimit: {
+        limit: 60,
+        remaining: 0,
+        resetAt: new Date(2_000_000_000_000).toISOString(),
+        retryAfterSeconds: 0,
+      },
+    });
+    expect(sleep).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("clears cached responses when disconnected", async () => {
     const fetcher = vi.fn(async () => response(user));
     const provider = createGithubRestProvider({ fetch: fetcher as unknown as typeof fetch });
@@ -232,5 +263,46 @@ describe("GitHub REST provider", () => {
       bio: "hi",
       githubUrl: "https://github.com/octocat",
     });
+  });
+
+  it("fetches live GET /rate_limit quota status and normalizes resources", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe("https://api.github.com/rate_limit");
+      return response({
+        resources: {
+          core: { limit: 60, remaining: 58, reset: 1700000000, used: 2 },
+          graphql: { limit: 5000, remaining: 5000, reset: 1700000000, used: 0 },
+        },
+      });
+    });
+    const provider = createGithubRestProvider({ fetch: fetcher as unknown as typeof fetch });
+    const result = await provider.fetchRateLimit();
+    expect(result.data.core).toMatchObject({ limit: 60, remaining: 58 });
+    expect(result.data.graphql).toMatchObject({ limit: 5000, remaining: 5000 });
+    expect(provider.getRateLimitStatus()).toMatchObject({ limit: 60, remaining: 58 });
+  });
+
+  it("enforces AbortController request timeout and maxResponseBytes caps", async () => {
+    const slowFetch = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          const err = new Error("Aborted");
+          err.name = "AbortError";
+          reject(err);
+        });
+      });
+    });
+    const timedOutProvider = createGithubRestProvider({
+      fetch: slowFetch as unknown as typeof fetch,
+      timeoutMs: 15,
+    });
+    await expect(timedOutProvider.getUserProfile("octocat")).rejects.toThrow("timed out");
+
+    const hugeFetch = vi.fn(async () => response({ ...user, bio: "x".repeat(500) }));
+    const boundedProvider = createGithubRestProvider({
+      fetch: hugeFetch as unknown as typeof fetch,
+      maxResponseBytes: 120,
+    });
+    await expect(boundedProvider.getUserProfile("octocat")).rejects.toThrow("maximum allowed size");
   });
 });

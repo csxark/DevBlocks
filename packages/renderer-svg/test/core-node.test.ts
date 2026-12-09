@@ -8,7 +8,24 @@ describe("@devblocks/core in Node", () => {
     const core = { ...(await import("../src/index.ts")), ...(await import("@devblocks/core")) };
     const { useNodeFonts } = await import("../src/node/index.ts");
     useNodeFonts();
-    const r = await core.renderToSvg("profile-hero", { displayName: "Node" }, { displayName: "", username: "", githubUrl: "", avatarUrl: "", tagline: "", bio: "", links: [], skills: [], projects: [], experience: [], contributions: [] }, core.getTheme("nord"));
+    const r = await core.renderToSvg(
+      "profile-hero",
+      { displayName: "Node" },
+      {
+        displayName: "",
+        username: "",
+        githubUrl: "",
+        avatarUrl: "",
+        tagline: "",
+        bio: "",
+        links: [],
+        skills: [],
+        projects: [],
+        experience: [],
+        contributions: [],
+      },
+      core.getTheme("nord"),
+    );
     expect(core.validateSvg(r.svg).valid).toBe(true);
   });
 

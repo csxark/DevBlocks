@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -12,11 +13,59 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.59.0-noble
+    env:
+      CI: "true"
+      TZ: UTC
+      LANG: C.UTF-8
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bunx tsc --noEmit
-      - run: bunx vitest run --maxWorkers=2
-      - run: bun run build
-      - run: bun run test:e2e --workers=1
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: ESLint & Prettier check
+        run: |
+          npm run lint
+          npx prettier --check .
+
+      - name: Unit, security, boundary & Linux symlink tests
+        run: npx vitest run --maxWorkers=2
+
+      - name: Build packages & standalone CLI
+        run: |
+          npm run build:packages
+          npm run build:cli
+
+      - name: Validate example community registry & starter templates
+        run: |
+          node packages/cli/dist/devblocks.mjs registry validate ./examples/community-registry
+          node packages/cli/dist/devblocks.mjs registry validate ./examples/community-registry/starter-preset
+          node packages/cli/dist/devblocks.mjs registry validate ./examples/community-registry/starter-composition
+
+      - name: Production web build
+        run: npm run build
+
+      - name: Chromium E2E & visual baseline comparison (no auto-update)
+        run: npm run test:e2e -- --workers=1
+
+      - name: Upload Playwright report & screenshot diffs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

@@ -1,7 +1,16 @@
-import { Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, CheckCircle2, Copy, RotateCcw, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Copy,
+  RotateCcw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useDocumentMeta } from "@/application/DocumentHead";
 import { CodeBlock } from "@/components/editor/CodeBlock";
 import { CodeTabs } from "@/components/editor/CodeTabs";
 import { PropertyField } from "@/components/playground/PropertyField";
@@ -20,52 +29,40 @@ import {
 } from "@/community/store";
 import { copyText } from "@/lib/clipboard";
 import { useProfile } from "@/profile/store";
-import { getTheme, pascal, propToJsx, resolveConfig, type ComponentConfiguration } from "@devblocks/core";
+import {
+  getTheme,
+  pascal,
+  propToJsx,
+  resolveConfig,
+  type ComponentConfiguration,
+} from "@devblocks/core";
 import {
   INTEGRITY_NOTE,
   evaluateCompatibility,
-  resolveSampleArtifact,
   resolveTrustedRenderer,
   serializeManifestCanonical,
   sha256Hex,
   type CommunityArtifactManifest,
 } from "@devblocks/registry";
 
-export const Route = createFileRoute("/community/$artifactId")({
-  loader: ({ params }) => {
-    const syncFound = resolveSampleArtifact(params.artifactId) ?? findCommunityManifestSync(params.artifactId);
-    return {
-      artifactId: params.artifactId,
-      initialName: syncFound?.name ?? params.artifactId,
-      initialDescription: syncFound?.description ?? "Community DevBlocks artifact",
-    };
-  },
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: `${loaderData?.initialName ?? "Artifact"} — Community — DevBlocks` },
-      { name: "description", content: loaderData?.initialDescription ?? "Community DevBlocks artifact" },
-    ],
-  }),
-  notFoundComponent: () => (
-    <div className="mx-auto max-w-xl px-4 py-24 text-center">
-      <h1 className="text-2xl font-semibold">Community artifact not found</h1>
-      <p className="mt-2 text-muted-foreground">It may have been removed from your configured registries.</p>
-      <Button asChild className="mt-6">
-        <Link to="/community">Back to community gallery</Link>
-      </Button>
-    </div>
-  ),
-  component: CommunityDetailPage,
-});
-
-function CommunityDetailPage() {
-  const { artifactId } = Route.useLoaderData();
+export function CommunityDetailPage() {
+  const { artifactId = "" } = useParams();
   const navigate = useNavigate();
   const store = useCommunityStore();
   const profile = useProfile();
 
-  const [manifest, setManifest] = useState<CommunityArtifactManifest | null>(() => findCommunityManifestSync(artifactId) ?? null);
-  const [sha256, setSha256] = useState<string>(() => (manifest ? sha256Hex(serializeManifestCanonical(manifest)) : ""));
+  const [manifest, setManifest] = useState<CommunityArtifactManifest | null>(
+    () => findCommunityManifestSync(artifactId) ?? null,
+  );
+  useDocumentMeta({
+    title: `${manifest?.name ?? artifactId} — Community — DevBlocks`,
+    description: manifest?.description ?? "Community DevBlocks artifact",
+    ogType: "article",
+    twitterCard: "summary",
+  });
+  const [sha256, setSha256] = useState<string>(() =>
+    manifest ? sha256Hex(serializeManifestCanonical(manifest)) : "",
+  );
   const [registrySource, setRegistrySource] = useState<string>("local://devblocks-examples");
   const [stale, setStale] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +115,9 @@ function CommunityDetailPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <h1 className="text-2xl font-semibold">Artifact unavailable</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{error ?? "Could not resolve this community artifact."}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {error ?? "Could not resolve this community artifact."}
+        </p>
         <Button asChild className="mt-6">
           <Link to="/community">Back to community gallery</Link>
         </Button>
@@ -127,7 +126,10 @@ function CommunityDetailPage() {
   }
 
   const installedEntry = store.installed.find((i) => i.manifest.id === manifest.id);
-  const renderers = manifest.type === "component-preset" ? [manifest.renderer] : manifest.components.map((c) => c.renderer);
+  const renderers =
+    manifest.type === "component-preset"
+      ? [manifest.renderer]
+      : manifest.components.map((c) => c.renderer);
   const compat = evaluateCompatibility(manifest.compatibility, renderers);
   const theme = getTheme(themeId);
   const installCmd = `npx devblocks add community:${manifest.id}`;
@@ -142,7 +144,9 @@ function CommunityDetailPage() {
       return;
     }
     toast.success(`Installed ${manifest.name}`);
-    navigate({ to: "/playground", search: { community: manifest.id, theme: themeId } });
+    navigate(
+      `/playground?${new URLSearchParams({ community: manifest.id, theme: themeId }).toString()}`,
+    );
   };
 
   const compositionReactExample =
@@ -170,14 +174,19 @@ function CommunityDetailPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-10 sm:px-6">
-      <Link to="/community" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link
+        to="/community"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
         <ArrowLeft className="size-4" /> Community Registry
       </Link>
 
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs uppercase tracking-widest text-primary">{manifest.category}</span>
+            <span className="font-mono text-xs uppercase tracking-widest text-primary">
+              {manifest.category}
+            </span>
             <Badge variant="secondary">{manifest.type}</Badge>
             {manifest.sample && <Badge variant="outline">Local Example</Badge>}
             {stale && <Badge variant="outline">Cached offline copy</Badge>}
@@ -202,7 +211,11 @@ function CommunityDetailPage() {
             </Button>
           )}
           <Button onClick={handleInstallAndOpen} disabled={!compat.compatible}>
-            {installedEntry ? <CheckCircle2 className="size-4" /> : <SlidersHorizontal className="size-4" />}
+            {installedEntry ? (
+              <CheckCircle2 className="size-4" />
+            ) : (
+              <SlidersHorizontal className="size-4" />
+            )}
             {installedEntry ? "Open in playground" : "Install & open in playground"}
           </Button>
         </div>
@@ -237,13 +250,21 @@ function CommunityDetailPage() {
           <section>
             <h2 className="text-lg font-semibold">CLI Installation</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Installs the validated declarative manifest and pins its SHA-256 hash in <code className="font-mono">devblocks.lock.json</code>. No remote scripts are executed.
+              Installs the validated declarative manifest and pins its SHA-256 hash in{" "}
+              <code className="font-mono">devblocks.lock.json</code>. No remote scripts are
+              executed.
             </p>
             <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border bg-code-bg px-4 py-3 font-mono text-sm">
               <span className="truncate">
                 <span className="text-primary">$</span> {installCmd}
               </span>
-              <Button size="sm" variant="ghost" className="h-7 shrink-0" aria-label="Copy install command" onClick={() => copyText(installCmd, "Copied install command")}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 shrink-0"
+                aria-label="Copy install command"
+                onClick={() => copyText(installCmd, "Copied install command")}
+              >
                 <Copy className="size-3.5" />
               </Button>
             </div>
@@ -254,7 +275,12 @@ function CommunityDetailPage() {
             {manifest.type === "component-preset" && primaryBuiltIn ? (
               <div className="space-y-4">
                 <CodeTabs component={primaryBuiltIn} config={presetProps} theme={theme} />
-                <CodeBlock code={serializeManifestCanonical(manifest)} filename={`${manifest.slug}.manifest.json`} mime="application/json" maxHeight={260} />
+                <CodeBlock
+                  code={serializeManifestCanonical(manifest)}
+                  filename={`${manifest.slug}.manifest.json`}
+                  mime="application/json"
+                  maxHeight={260}
+                />
               </div>
             ) : (
               <Tabs defaultValue="react">
@@ -266,7 +292,12 @@ function CommunityDetailPage() {
                   <CodeBlock code={compositionReactExample} filename={`${manifest.slug}.tsx`} />
                 </TabsContent>
                 <TabsContent value="manifest" className="space-y-3">
-                  <CodeBlock code={serializeManifestCanonical(manifest)} filename={`${manifest.slug}.manifest.json`} mime="application/json" maxHeight={320} />
+                  <CodeBlock
+                    code={serializeManifestCanonical(manifest)}
+                    filename={`${manifest.slug}.manifest.json`}
+                    mime="application/json"
+                    maxHeight={320}
+                  />
                 </TabsContent>
               </Tabs>
             )}
@@ -325,7 +356,9 @@ function CommunityDetailPage() {
               <dt className="text-muted-foreground">License</dt>
               <dd>{manifest.license}</dd>
               <dt className="text-muted-foreground">Origin</dt>
-              <dd className="truncate">{manifest.origin.registryName ?? manifest.origin.registryId}</dd>
+              <dd className="truncate">
+                {manifest.origin.registryName ?? manifest.origin.registryId}
+              </dd>
               <dt className="text-muted-foreground">Renderers</dt>
               <dd className="font-mono text-xs">{renderers.join(", ")}</dd>
               <dt className="text-muted-foreground">Formats</dt>

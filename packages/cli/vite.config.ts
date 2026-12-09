@@ -15,7 +15,8 @@ const copyFonts = (): Plugin => ({
   async closeBundle() {
     const req = createRequire(path.join(root, "package.json"));
     await mkdir(path.join(out, "fonts"), { recursive: true });
-    for (const f of BUNDLED_FONT_FILES) await copyFile(req.resolve(`${f.pkg}/files/${f.file}`), path.join(out, "fonts", f.file));
+    for (const f of BUNDLED_FONT_FILES)
+      await copyFile(req.resolve(`${f.pkg}/files/${f.file}`), path.join(out, "fonts", f.file));
     await copyFile(req.resolve("satori/layout.wasm"), path.join(out, "layout.wasm"));
   },
 });

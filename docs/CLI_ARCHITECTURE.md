@@ -4,15 +4,15 @@
 
 The CLI (`packages/cli`) depends on `@devblocks/core`, `@devblocks/registry` and `@devblocks/renderer-svg` (Node adapters from `@devblocks/renderer-svg/node`). It never imports the website. The full package layout and dependency graph are in [PACKAGE_ARCHITECTURE.md](PACKAGE_ARCHITECTURE.md).
 
-`bun run build:cli` bundles those packages plus commander, picocolors and zod into one `dist/devblocks.mjs`, and copies every bundled font (Latin, Cyrillic, Greek) and `layout.wasm` beside it, so the published CLI tarball has no runtime dependencies.
+`npm run build:cli` bundles those packages plus commander, picocolors and zod into one `dist/devblocks.mjs`, and copies every bundled font (Latin, Cyrillic, Greek) and `layout.wasm` beside it, so the published CLI tarball has no runtime dependencies.
 
 ## Runtime separation
 
 The engine (`renderToSvg` → `satoriRender`) uses no browser globals. It needs two environment inputs:
 
-| Input | Browser / worker | Node / CLI / tests |
-| --- | --- | --- |
-| Fonts | `browserFontLoader` fetches same-origin woff URLs | `nodeFontLoader` reads `dist/fonts/` or `@fontsource/*` |
+| Input         | Browser / worker                                  | Node / CLI / tests                                                  |
+| ------------- | ------------------------------------------------- | ------------------------------------------------------------------- |
+| Fonts         | `browserFontLoader` fetches same-origin woff URLs | `nodeFontLoader` reads `dist/fonts/` or `@fontsource/*`             |
 | Layout engine | `browserLayoutLoader` fetches `layout.wasm` asset | `nodeLayoutLoader` reads `dist/layout.wasm` or `satori/layout.wasm` |
 
 Browser-only modules: `renderers/svg/client.ts` (Worker), `workers/*`, `fonts/browser.ts`, `hooks/*`, `profile/store.ts` (localStorage), routes and components. `test/core-node.test.ts` imports `@devblocks/core` in a plain Node environment and renders.
@@ -23,7 +23,7 @@ The CLI calls the same `renderToSvg(slug, overrides, profile, theme)` the web ex
 
 ## Commands
 
-`src/program.ts` defines the commander program; every action returns an exit code (no `process.exit`), so tests run the real parser in-process with a fake `Io`. `src/commands.ts` holds the commands, `src/output.ts` the reporter (quiet/verbose/json/colour), `src/bin.ts` the Node entry (TTY detection, readline prompts). `bun run build:cli` bundles everything into one self-contained `dist/devblocks.mjs` with Vite and copies fonts and `layout.wasm` beside it.
+`src/program.ts` defines the commander program; every action returns an exit code (no `process.exit`), so tests run the real parser in-process with a fake `Io`. `src/commands.ts` holds the commands, `src/output.ts` the reporter (quiet/verbose/json/colour), `src/bin.ts` the Node entry (TTY detection, readline prompts). `npm run build:cli` bundles everything into one self-contained `dist/devblocks.mjs` with Vite and copies fonts and `layout.wasm` beside it.
 
 ## Filesystem safety
 

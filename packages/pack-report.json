@@ -1,29 +1,34 @@
 {
   "packages": {
     "core": {
-      "files": 31,
-      "size": 11118,
-      "unpackedSize": 35305
+      "files": 33,
+      "size": 14841,
+      "unpackedSize": 52145
+    },
+    "github": {
+      "files": 35,
+      "size": 15612,
+      "unpackedSize": 71087
     },
     "registry": {
-      "files": 29,
-      "size": 7362,
-      "unpackedSize": 25425
+      "files": 49,
+      "size": 30329,
+      "unpackedSize": 142961
     },
     "renderer-svg": {
       "files": 70,
-      "size": 373559,
-      "unpackedSize": 752353
+      "size": 377043,
+      "unpackedSize": 765361
     },
     "react": {
       "files": 30,
-      "size": 10757,
-      "unpackedSize": 38210
+      "size": 12487,
+      "unpackedSize": 45888
     },
     "cli": {
       "files": 13,
-      "size": 930399,
-      "unpackedSize": 2677048
+      "size": 966965,
+      "unpackedSize": 2816825
     }
   },
   "checks": [

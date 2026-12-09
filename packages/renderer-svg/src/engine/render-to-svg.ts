@@ -1,6 +1,11 @@
 import { registry } from "@devblocks/registry";
 import { altText, resolveConfig, validateValue, type ValidationIssue } from "@devblocks/core";
-import type { ComponentConfiguration, DeveloperProfile, RegistryComponent, ThemeDefinition } from "@devblocks/core";
+import type {
+  ComponentConfiguration,
+  DeveloperProfile,
+  RegistryComponent,
+  ThemeDefinition,
+} from "@devblocks/core";
 import { svgRenderers } from "../components/index.ts";
 import type { SvgRenderResult } from "../types/renderer.types.ts";
 import { InvalidConfigurationError, UnknownComponentError, UnsafeSvgError } from "./errors.ts";
@@ -15,7 +20,8 @@ export const RENDERER_VERSION = "2a.2";
 /** Semantic compatibility version declared by community registry manifests. */
 export const RENDERER_COMPAT_VERSION = "0.1.0";
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function findComponent(idOrSlug: string): RegistryComponent | undefined {
   return registry.find((c) => c.meta.id === idOrSlug || c.meta.slug === idOrSlug);
@@ -26,7 +32,10 @@ export function findComponent(idOrSlug: string): RegistryComponent | undefined {
  * Bad formats (URL, color, option) and empty required values are reported and replaced by
  * the default or the component's own fallback, so one bad field never blanks the whole card.
  */
-export function sanitizeConfig(component: RegistryComponent, config: ComponentConfiguration): { config: ComponentConfiguration; issues: ValidationIssue[] } {
+export function sanitizeConfig(
+  component: RegistryComponent,
+  config: ComponentConfiguration,
+): { config: ComponentConfiguration; issues: ValidationIssue[] } {
   const out: ComponentConfiguration = { ...config };
   const issues: ValidationIssue[] = [];
   const fatal: ValidationIssue[] = [];
@@ -34,10 +43,22 @@ export function sanitizeConfig(component: RegistryComponent, config: ComponentCo
     const issue = validateValue(p, out[p.key]);
     if (!issue) continue;
     issues.push(issue);
-    if (issue.message.includes(" must be a ") && !issue.message.includes("full http(s) URL") && !issue.message.includes("hex color")) { fatal.push(issue); continue; }
-    if (issue.severity === "error" && out[p.key] !== undefined && !(issue.message.endsWith("is required."))) {
+    if (
+      issue.message.includes(" must be a ") &&
+      !issue.message.includes("full http(s) URL") &&
+      !issue.message.includes("hex color")
+    ) {
+      fatal.push(issue);
+      continue;
+    }
+    if (
+      issue.severity === "error" &&
+      out[p.key] !== undefined &&
+      !issue.message.endsWith("is required.")
+    ) {
       const d = component.defaults[p.key];
-      if (d !== undefined) out[p.key] = d; else delete out[p.key];
+      if (d !== undefined) out[p.key] = d;
+      else delete out[p.key];
     }
   }
   if (fatal.length) throw new InvalidConfigurationError(fatal);
@@ -142,11 +163,20 @@ export async function renderToSvg(
 }
 
 /** Renders several blocks in order. Failures are returned per block instead of aborting the batch. */
-export async function renderComposition(items: { componentId: string; configuration: ComponentConfiguration; theme: ThemeDefinition }[], profile: DeveloperProfile) {
+export async function renderComposition(
+  items: { componentId: string; configuration: ComponentConfiguration; theme: ThemeDefinition }[],
+  profile: DeveloperProfile,
+) {
   const out: ({ ok: true; result: SvgRenderResult } | { ok: false; error: unknown })[] = [];
   for (const i of items) {
-    try { out.push({ ok: true, result: await renderToSvg(i.componentId, i.configuration, profile, i.theme) }); }
-    catch (error) { out.push({ ok: false, error }); }
+    try {
+      out.push({
+        ok: true,
+        result: await renderToSvg(i.componentId, i.configuration, profile, i.theme),
+      });
+    } catch (error) {
+      out.push({ ok: false, error });
+    }
   }
   return out;
 }

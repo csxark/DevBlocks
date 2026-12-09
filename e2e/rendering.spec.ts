@@ -2,20 +2,34 @@ import { expect, test } from "@playwright/test";
 import { open, waitForSvg } from "./helpers";
 
 test("the worker renders, layout.wasm loads as its own file, the SVG shows", async ({ page }) => {
-  const wasm = page.waitForResponse((r) => r.url().includes("layout") && r.url().includes(".wasm") && r.ok());
+  const wasm = page.waitForResponse(
+    (r) => r.url().includes("layout") && r.url().includes(".wasm") && r.ok(),
+  );
   const workers: string[] = [];
   page.on("worker", (w) => workers.push(w.url()));
   await open(page, "/playground");
   await waitForSvg(page);
   await wasm;
   expect(workers.some((u) => u.includes("svg-worker"))).toBe(true);
-  const src = await page.getByTestId("svg-preview").first().locator("img").first().getAttribute("src");
+  const src = await page
+    .getByTestId("svg-preview")
+    .first()
+    .locator("img")
+    .first()
+    .getAttribute("src");
   expect(src).toMatch(/^data:image\/svg\+xml/);
 });
 
 test("falls back to main-thread rendering when the worker cannot start", async ({ page }) => {
   await page.addInitScript(() => {
-    class Broken { onmessage = null; onerror: (() => void) | null = null; postMessage() { setTimeout(() => this.onerror?.(), 0); } terminate() {} }
+    class Broken {
+      onmessage = null;
+      onerror: (() => void) | null = null;
+      postMessage() {
+        setTimeout(() => this.onerror?.(), 0);
+      }
+      terminate() {}
+    }
     (window as unknown as { Worker: unknown }).Worker = Broken;
   });
   await open(page, "/playground");

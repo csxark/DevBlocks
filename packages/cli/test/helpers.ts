@@ -9,12 +9,23 @@ export async function tempProject(): Promise<{ dir: string; cleanup: () => Promi
   return { dir, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 
-export interface RunResult { code: number; out: string; err: string }
+export interface RunResult {
+  code: number;
+  out: string;
+  err: string;
+}
 
 /** Runs the real commander program against a folder, capturing output. Non-interactive (CI) unless a prompter is given. */
 export async function cli(dir: string, args: string[], prompt?: Prompter): Promise<RunResult> {
-  const out: string[] = [], err: string[] = [];
-  const io: Io = { out: (s) => out.push(s), err: (s) => err.push(s), interactive: !!prompt, color: false, ...(prompt ? { prompt } : {}) };
+  const out: string[] = [],
+    err: string[] = [];
+  const io: Io = {
+    out: (s) => out.push(s),
+    err: (s) => err.push(s),
+    interactive: !!prompt,
+    color: false,
+    ...(prompt ? { prompt } : {}),
+  };
   const code = await runCli(["--cwd", dir, ...args], io);
   return { code, out: out.join("\n"), err: err.join("\n") };
 }

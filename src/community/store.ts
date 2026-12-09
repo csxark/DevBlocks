@@ -17,10 +17,10 @@ import {
   type RegistryIndexEntry,
 } from "@devblocks/registry";
 
-export const COMMUNITY_REGISTRIES_KEY = "devblocks.community.registries.v1";
-export const COMMUNITY_INSTALLED_KEY = "devblocks.community.installed.v1";
+const COMMUNITY_REGISTRIES_KEY = "devblocks.community.registries.v1";
+const COMMUNITY_INSTALLED_KEY = "devblocks.community.installed.v1";
 
-export interface BrowserRegistrySource {
+interface BrowserRegistrySource {
   id: string;
   name: string;
   url: string;
@@ -31,7 +31,7 @@ export interface BrowserRegistrySource {
   index?: RegistryIndex | undefined;
 }
 
-export interface InstalledCommunityArtifact {
+interface InstalledCommunityArtifact {
   manifest: CommunityArtifactManifest;
   sha256: string;
   installedAt: string;
@@ -77,7 +77,9 @@ function loadState(): CommunityState {
   const installed: InstalledCommunityArtifact[] = Array.isArray(rawInstalled)
     ? rawInstalled.filter((item): item is InstalledCommunityArtifact => {
         if (!item || typeof item !== "object" || !("manifest" in item)) return false;
-        const v = validateManifestJson(serializeManifestCanonical((item as InstalledCommunityArtifact).manifest));
+        const v = validateManifestJson(
+          serializeManifestCanonical((item as InstalledCommunityArtifact).manifest),
+        );
         return v.valid;
       })
     : [];
@@ -127,7 +129,7 @@ export function useInstalledCommunity(): InstalledCommunityArtifact[] {
   return useCommunityStore().installed;
 }
 
-export function getInstalledCommunityManifest(artifactId: string): CommunityArtifactManifest | undefined {
+function getInstalledCommunityManifest(artifactId: string): CommunityArtifactManifest | undefined {
   return loadState().installed.find((i) => i.manifest.id === artifactId)?.manifest;
 }
 
@@ -150,7 +152,8 @@ export function getAvailableCommunityArtifacts(): DiscoveredArtifact[] {
         installedAt: item.installedAt,
         compatibility: item.manifest.compatibility,
         localManifestPath: `${item.manifest.id}.manifest.json`,
-        integrityNote: "SHA-256 verifies content consistency against the referenced index, not publisher identity.",
+        integrityNote:
+          "SHA-256 verifies content consistency against the referenced index, not publisher identity.",
       },
     ]),
   );
@@ -177,7 +180,10 @@ export async function addRemoteRegistrySource(
     stale: false,
     index: res.data,
   };
-  const nextRegistries = [...cur.registries.filter((r) => r.url !== cleanUrl && r.id !== source.id), source];
+  const nextRegistries = [
+    ...cur.registries.filter((r) => r.url !== cleanUrl && r.id !== source.id),
+    source,
+  ];
   updateState({ ...cur, registries: nextRegistries });
   return { ok: true, source };
 }
@@ -214,10 +220,14 @@ export async function refreshRemoteRegistries(): Promise<{ failed: string[] }> {
 }
 
 /** Lazily retrieves and validates a full manifest (from local sample, installed cache, or HTTPS registry). */
-export async function resolveCommunityManifest(
-  artifactId: string,
-): Promise<
-  | { ok: true; manifest: CommunityArtifactManifest; sha256: string; registrySource: string; stale: boolean }
+export async function resolveCommunityManifest(artifactId: string): Promise<
+  | {
+      ok: true;
+      manifest: CommunityArtifactManifest;
+      sha256: string;
+      registrySource: string;
+      stale: boolean;
+    }
   | { ok: false; error: string }
 > {
   const cur = loadState();
@@ -225,7 +235,9 @@ export async function resolveCommunityManifest(
   const sample = resolveSampleArtifact(artifactId);
 
   for (const r of cur.registries) {
-    const entry = r.index?.artifacts.find((a: RegistryIndexEntry) => a.id === artifactId || a.slug === artifactId);
+    const entry = r.index?.artifacts.find(
+      (a: RegistryIndexEntry) => a.id === artifactId || a.slug === artifactId,
+    );
     if (!entry) continue;
     const fetched = await sharedClient.fetchManifest(r.url, entry, { allowStaleOnError: true });
     if (fetched.ok) {
@@ -277,7 +289,10 @@ export function installCommunityManifest(
   sha256: string,
   registrySource: string,
 ): { ok: true } | { ok: false; error: string } {
-  const renderers = manifest.type === "component-preset" ? [manifest.renderer] : manifest.components.map((c) => c.renderer);
+  const renderers =
+    manifest.type === "component-preset"
+      ? [manifest.renderer]
+      : manifest.components.map((c) => c.renderer);
   const compat = evaluateCompatibility(manifest.compatibility, renderers);
   if (!compat.compatible) {
     return { ok: false, error: compat.reasons.join(" ") };
@@ -300,7 +315,9 @@ export function uninstallCommunityManifest(artifactId: string): void {
   updateState({ ...cur, installed: cur.installed.filter((i) => i.manifest.id !== artifactId) });
 }
 
-export function findCommunityManifestSync(artifactId: string): CommunityArtifactManifest | undefined {
+export function findCommunityManifestSync(
+  artifactId: string,
+): CommunityArtifactManifest | undefined {
   const installed = getInstalledCommunityManifest(artifactId);
   if (installed) return installed;
   return SAMPLE_COMMUNITY_MANIFESTS.find((m) => m.id === artifactId || m.slug === artifactId);

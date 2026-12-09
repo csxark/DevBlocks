@@ -27,8 +27,14 @@ describe("property validation", () => {
     expect(validateConfig(hero, resolveConfig(hero, hero.defaults, defaultProfile))).toEqual([]);
   });
   it("component validator catches broken metadata", () => {
-    const broken = { ...hero, meta: { ...hero.meta, slug: "Bad Slug", version: "1", targets: [] }, themes: ["missing"] };
-    const msgs = validateComponent(broken, themes).map((i) => i.message).join(" ");
+    const broken = {
+      ...hero,
+      meta: { ...hero.meta, slug: "Bad Slug", version: "1", targets: [] },
+      themes: ["missing"],
+    };
+    const msgs = validateComponent(broken, themes)
+      .map((i) => i.message)
+      .join(" ");
     expect(msgs).toContain("Slug");
     expect(msgs).toContain("semver");
     expect(msgs).toContain("export target");

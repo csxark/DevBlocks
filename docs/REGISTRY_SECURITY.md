@@ -25,3 +25,5 @@ Every registry index and manifest is treated as **untrusted input**.
 8. **Offline Determinism & Explicit Updates**:
    - `devblocks build`, `devblocks sync`, and `devblocks validate` operate 100% offline against lockfile-pinned manifests.
    - Installed artifacts are never auto-updated when remote registry data changes; users must explicitly approve updates.
+   - Installed presets cannot override renderer security settings (`validateSvg`, allowlisted renderers, or path confinement).
+   - All CLI paths use `resolveInside()` (blocking `..` traversal, absolute paths, NUL bytes, and symlink escapes; tested unconditionally on Linux CI and skipped on Windows only when OS symlink creation raises `EPERM`).

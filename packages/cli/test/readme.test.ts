@@ -4,7 +4,9 @@ import { END, planReadmeSync, START } from "../src/readme";
 describe("planReadmeSync", () => {
   it("appends to a README without markers, preserving it", () => {
     const r = planReadmeSync("# A\ntext", "![x](./x.svg)", "");
-    expect(r.ok && r.content).toBe(`# A\ntext\n\n${START}\n<!-- Managed by \`devblocks sync\`. Edits between these markers are replaced. -->\n![x](./x.svg)\n${END}\n`);
+    expect(r.ok && r.content).toBe(
+      `# A\ntext\n\n${START}\n<!-- Managed by \`devblocks sync\`. Edits between these markers are replaced. -->\n![x](./x.svg)\n${END}\n`,
+    );
   });
   it("is unchanged when the section already matches", () => {
     const first = planReadmeSync("x\n", "body", "H");

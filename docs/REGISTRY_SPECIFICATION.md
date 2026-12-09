@@ -19,20 +19,20 @@ components/
 
 Maximum size: **512 KB** (`524,288` bytes). Strict schema (`.strict()`).
 
-| Field | Type | Description |
-| --- | --- | --- |
-| `schemaVersion` | Semver (`"1.0.0"`) | Registry index schema version |
-| `id` | Slug | Stable registry identifier |
-| `name` | String | Human-readable registry name |
-| `description` | String | Summary of the registry |
-| `owner` | `{ name, handle?, url? }` | Registry maintainer metadata |
-| `website` | Optional HTTPS URL | Public website (must pass safe HTTPS check) |
-| `repositoryUrl` | Optional HTTPS URL | Source repository URL |
-| `version` | Semver | Published registry version |
-| `updatedAt` | ISO-8601 UTC | Last update timestamp |
-| `artifactCount` | Integer | Must equal `artifacts.length` |
-| `supportedDevBlocksVersions` | `{ minCore, maxCore?, minRegistry? }` | Core compatibility range |
-| `artifacts` | `RegistryIndexEntry[]` | Compact searchable entries (avoids eager manifest downloads) |
+| Field                        | Type                                  | Description                                                  |
+| ---------------------------- | ------------------------------------- | ------------------------------------------------------------ |
+| `schemaVersion`              | Semver (`"1.0.0"`)                    | Registry index schema version                                |
+| `id`                         | Slug                                  | Stable registry identifier                                   |
+| `name`                       | String                                | Human-readable registry name                                 |
+| `description`                | String                                | Summary of the registry                                      |
+| `owner`                      | `{ name, handle?, url? }`             | Registry maintainer metadata                                 |
+| `website`                    | Optional HTTPS URL                    | Public website (must pass safe HTTPS check)                  |
+| `repositoryUrl`              | Optional HTTPS URL                    | Source repository URL                                        |
+| `version`                    | Semver                                | Published registry version                                   |
+| `updatedAt`                  | ISO-8601 UTC                          | Last update timestamp                                        |
+| `artifactCount`              | Integer                               | Must equal `artifacts.length`                                |
+| `supportedDevBlocksVersions` | `{ minCore, maxCore?, minRegistry? }` | Core compatibility range                                     |
+| `artifacts`                  | `RegistryIndexEntry[]`                | Compact searchable entries (avoids eager manifest downloads) |
 
 ### Index Entry Fields
 
@@ -89,3 +89,14 @@ Maximum size: **64 KB** (`65,536` bytes). Strict schema (`.strict()`).
 ## 4. Lockfile (`devblocks.lock.json`)
 
 Installed artifacts are pinned in `devblocks.lock.json` (`lockfileVersion: 1`) with `registrySource`, `registryId`, `artifactId`, `version`, `type`, `sha256`, `installedAt`, `compatibility`, `localManifestPath` (`.devblocks/community/<id>.manifest.json`), and `integrityNote`.
+
+## 5. Compatibility Evaluation
+
+Before an artifact is marked `available` or installed:
+
+- `schemaVersion` must match supported major version `1` (`1.0.0`).
+- `CORE_VERSION` (`0.1.0`) must satisfy `>= minCoreVersion` and (if specified) `<= maxCoreVersion` on the same major version.
+- `RENDERER_COMPAT_VERSION` (`0.1.0`) and `REGISTRY_PACKAGE_VERSION` (`0.1.0`) must satisfy the manifest's `rendererVersion` and `registryVersion` constraints on matching major versions.
+- Every referenced `renderer` must exist in the eight trusted built-in renderers.
+
+Updates across major artifact versions (`X.0.0`) are treated as potentially breaking and require explicit `--allow-breaking` approval in `devblocks update`.

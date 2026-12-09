@@ -1,7 +1,8 @@
 export type PropValue = string | number | boolean | string[];
 export type ComponentConfiguration = Record<string, PropValue>;
 
-export type PropertyType = "text" | "textarea" | "url" | "color" | "select" | "number" | "boolean" | "list";
+export type PropertyType =
+  "text" | "textarea" | "url" | "color" | "select" | "number" | "boolean" | "list";
 
 export interface ComponentProperty {
   key: string;
@@ -27,19 +28,42 @@ export interface ProfileBinding {
 
 /** Closed set of profile values a property can follow. */
 export type ProfileField =
-  | "displayName" | "username" | "tagline" | "bio" | "avatarUrl" | "githubUrl" | "blogUrl" | "skills" | "links.url"
-  | "projects.0.name" | "projects.0.description" | "projects.0.url" | "projects.0.tags"
-  | "contributions.summary" | "terminal.lines"
-  | "githubStats.publicRepositories" | "githubStats.followers" | "githubStats.following" | "githubStats.publicGists"
-  | "githubStats.status" | "githubStats.fetchedAt"
-  | "projects.0.stars" | "projects.0.source" | "projects.0.starsAvailable"
-  | "projects.0.forks" | "projects.0.updatedAt" | "projects.0.dataFreshness";
+  | "displayName"
+  | "username"
+  | "tagline"
+  | "bio"
+  | "avatarUrl"
+  | "githubUrl"
+  | "blogUrl"
+  | "skills"
+  | "links.url"
+  | "projects.0.name"
+  | "projects.0.description"
+  | "projects.0.url"
+  | "projects.0.tags"
+  | "contributions.summary"
+  | "terminal.lines"
+  | "githubStats.publicRepositories"
+  | "githubStats.followers"
+  | "githubStats.following"
+  | "githubStats.publicGists"
+  | "githubStats.status"
+  | "githubStats.fetchedAt"
+  | "projects.0.stars"
+  | "projects.0.source"
+  | "projects.0.starsAvailable"
+  | "projects.0.forks"
+  | "projects.0.updatedAt"
+  | "projects.0.dataFreshness";
 
 /**
  * Alt-text template. `{key}` inserts a value, `{key|fallback}` a fallback for empty values, `{key:count}` a
  * compact number; a `[...]` group is dropped when any value inside it is empty or zero.
  */
-export interface ComponentSummary { title: string; subtitle?: string }
+export interface ComponentSummary {
+  title: string;
+  subtitle?: string;
+}
 
 export type ComponentCategory =
   | "Profile"
@@ -82,10 +106,24 @@ export interface ThemeTokens {
   accentAlt: string;
 }
 
-export interface ThemeTypography { fontSans: string; fontMono: string; baseSize: number; headingWeight: number }
-export interface ThemeSpacing { unit: number; cardPadding: number; gap: number }
-export interface ThemeBorders { radius: number; width: number }
-export interface ThemeShadows { card: string }
+export interface ThemeTypography {
+  fontSans: string;
+  fontMono: string;
+  baseSize: number;
+  headingWeight: number;
+}
+export interface ThemeSpacing {
+  unit: number;
+  cardPadding: number;
+  gap: number;
+}
+export interface ThemeBorders {
+  radius: number;
+  width: number;
+}
+export interface ThemeShadows {
+  card: string;
+}
 
 export interface ThemeDefinition {
   id: string;
@@ -113,9 +151,15 @@ export interface PreviewMetadata {
   alt: string;
 }
 
-export interface ComponentExample { title: string; props: ComponentConfiguration }
+export interface ComponentExample {
+  title: string;
+  props: ComponentConfiguration;
+}
 
-export interface ComponentDocs { usage: string; notes: string[] }
+export interface ComponentDocs {
+  usage: string;
+  notes: string[];
+}
 
 /** How each export target is produced today. "satori" means the component has a registered Satori SVG renderer (@devblocks/renderer-svg). */
 export interface RendererConfig {
@@ -144,13 +188,33 @@ export interface ComponentManifest {
 /** Older name of ComponentManifest. */
 export type RegistryComponent = ComponentManifest;
 
-export interface ProfileLink { label: string; url: string }
-export interface ProfileProject {
-  name: string; description: string; url: string; tags: string[];
-  stars?: number; forks?: number; language?: string; updatedAt?: string; source?: "manual" | "github"; fetchedAt?: string; dataFreshness?: "fresh" | "stale";
+export interface ProfileLink {
+  label: string;
+  url: string;
 }
-export interface ProfileExperience { role: string; organization: string; period: string }
-export interface ProfileContribution { project: string; description: string; url: string }
+export interface ProfileProject {
+  name: string;
+  description: string;
+  url: string;
+  tags: string[];
+  stars?: number;
+  forks?: number;
+  language?: string;
+  updatedAt?: string;
+  source?: "manual" | "github";
+  fetchedAt?: string;
+  dataFreshness?: "fresh" | "stale";
+}
+export interface ProfileExperience {
+  role: string;
+  organization: string;
+  period: string;
+}
+export interface ProfileContribution {
+  project: string;
+  description: string;
+  url: string;
+}
 export interface GithubProfileStats {
   source: "github";
   fetchedAt: string;
@@ -177,8 +241,10 @@ export interface ContributionCalendarSnapshot {
   }[];
 }
 
-export type SynchronizedProfileField = "displayName" | "bio" | "githubUrl" | "blogUrl" | "avatarUrl";
-export type ProfileDataSource = "manual" | "github" | "local-snapshot" | "sample" | "community" | "default";
+export type SynchronizedProfileField =
+  "displayName" | "bio" | "githubUrl" | "blogUrl" | "avatarUrl";
+export type ProfileDataSource =
+  "manual" | "github" | "local-snapshot" | "sample" | "community" | "default";
 export interface ProfileValueProvenance {
   source: ProfileDataSource;
   fetchedAt?: string;

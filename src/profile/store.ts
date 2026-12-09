@@ -14,22 +14,36 @@ function load(): DeveloperProfile {
     const raw = localStorage.getItem(PROFILE_KEY);
     const r = raw ? parseProfile(JSON.parse(raw), defaultProfile) : null;
     current = r?.ok ? r.profile : defaultProfile;
-  } catch { current = defaultProfile; }
+  } catch {
+    current = defaultProfile;
+  }
   return current;
 }
 
 export function setProfile(next: DeveloperProfile) {
   current = next;
-  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(next)); } catch { /* storage full or blocked */ }
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
+  } catch {
+    /* storage full or blocked */
+  }
   listeners.forEach((l) => l());
 }
 export const resetProfile = () => setProfile(defaultProfile);
 
 function subscribe(l: () => void) {
   listeners.add(l);
-  const onStorage = (e: StorageEvent) => { if (e.key === PROFILE_KEY) { current = null; l(); } };
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === PROFILE_KEY) {
+      current = null;
+      l();
+    }
+  };
   window.addEventListener("storage", onStorage);
-  return () => { listeners.delete(l); window.removeEventListener("storage", onStorage); };
+  return () => {
+    listeners.delete(l);
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 /** Shared developer profile. Server render and hydration use the defaults, then the saved profile. */

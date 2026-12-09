@@ -10,7 +10,12 @@ import { renderToSvg } from "@devblocks/renderer-svg";
 import { useNodeAssets } from "@devblocks/renderer-svg/node";
 
 useNodeAssets(); // fonts + layout.wasm from this package, never system fonts or the network
-const { svg, fonts } = await renderToSvg("profile-hero", { name: "Ada", username: "ada" }, emptyProfile, getTheme("nord"));
+const { svg, fonts } = await renderToSvg(
+  "profile-hero",
+  { name: "Ada", username: "ada" },
+  emptyProfile,
+  getTheme("nord"),
+);
 ```
 
 ## Browser
@@ -19,7 +24,10 @@ Pass same-origin URLs your bundler emits; the adapters fetch only those.
 
 ```ts
 import { installRenderWorker } from "@devblocks/renderer-svg/browser";
-installRenderWorker(self, { fonts: { "inter-latin-400-normal.woff": interUrl /* … */ }, layoutWasm: wasmUrl });
+installRenderWorker(self, {
+  fonts: { "inter-latin-400-normal.woff": interUrl /* … */ },
+  layoutWasm: wasmUrl,
+});
 ```
 
 Files are exported as `@devblocks/renderer-svg/layout.wasm` and `@devblocks/renderer-svg/fonts/<file>`.

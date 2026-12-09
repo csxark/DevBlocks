@@ -1,5 +1,13 @@
-import { Link } from "@tanstack/react-router";
-import { CheckCircle2, Eye, Layers, ShieldCheck, SlidersHorizontal, Sparkles, AlertTriangle } from "lucide-react";
+import { Link } from "react-router";
+import {
+  CheckCircle2,
+  Eye,
+  Layers,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  AlertTriangle,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ComponentPreview } from "@/components/preview/ComponentPreview";
@@ -25,10 +33,9 @@ export function CommunityArtifactCard({ item, manifest, themeId, onInstall }: Pr
   const theme = getTheme(effectiveThemeId);
 
   const primaryRendererSlug =
-    entry.type === "component-preset"
-      ? (entry.renderer ?? "")
-      : (entry.renderers?.[0] ?? "");
-  const trustedComponent = resolveTrustedRenderer(primaryRendererSlug) ?? getComponent(primaryRendererSlug);
+    entry.type === "component-preset" ? (entry.renderer ?? "") : (entry.renderers?.[0] ?? "");
+  const trustedComponent =
+    resolveTrustedRenderer(primaryRendererSlug) ?? getComponent(primaryRendererSlug);
 
   const previewConfig =
     manifest?.type === "component-preset"
@@ -43,13 +50,15 @@ export function CommunityArtifactCard({ item, manifest, themeId, onInstall }: Pr
       className="group flex flex-col overflow-hidden rounded-xl border bg-card shadow-(--shadow-panel) transition-colors hover:border-primary/40"
     >
       <Link
-        to="/community/$artifactId"
-        params={{ artifactId: entry.id }}
+        to={`/community/${entry.id}`}
         className="relative block h-52 overflow-hidden border-b bg-muted/40 p-5"
         aria-label={`${entry.name} preview`}
       >
         {trustedComponent ? (
-          <div className="pointer-events-none origin-top-left scale-[0.72]" style={{ width: "139%" }}>
+          <div
+            className="pointer-events-none origin-top-left scale-[0.72]"
+            style={{ width: "139%" }}
+          >
             <ComponentPreview component={trustedComponent} config={previewConfig} theme={theme} />
           </div>
         ) : (
@@ -62,7 +71,8 @@ export function CommunityArtifactCard({ item, manifest, themeId, onInstall }: Pr
           <Badge variant="secondary" className="gap-1 text-[10px] font-medium">
             {entry.type === "composition" ? (
               <>
-                <Layers className="size-3" aria-hidden /> Composition ({entry.renderers?.length ?? 0})
+                <Layers className="size-3" aria-hidden /> Composition (
+                {entry.renderers?.length ?? 0})
               </>
             ) : (
               <>
@@ -92,7 +102,9 @@ export function CommunityArtifactCard({ item, manifest, themeId, onInstall }: Pr
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-foreground">
             <ShieldCheck className="size-3 text-primary" aria-hidden />
-            {entry.type === "component-preset" ? entry.renderer : `${entry.renderers?.length ?? 0} trusted blocks`}
+            {entry.type === "component-preset"
+              ? entry.renderer
+              : `${entry.renderers?.length ?? 0} trusted blocks`}
           </span>
           <span className="rounded border px-1.5 py-0.5 font-mono">v{entry.version}</span>
           <span className="rounded border px-1.5 py-0.5">{entry.license}</span>
@@ -114,7 +126,7 @@ export function CommunityArtifactCard({ item, manifest, themeId, onInstall }: Pr
 
         <div className="mt-auto flex gap-2 pt-1">
           <Button asChild size="sm" variant="outline" className="flex-1">
-            <Link to="/community/$artifactId" params={{ artifactId: entry.id }}>
+            <Link to={`/community/${entry.id}`}>
               <Eye className="size-3.5" /> Inspect
             </Link>
           </Button>
@@ -124,7 +136,9 @@ export function CommunityArtifactCard({ item, manifest, themeId, onInstall }: Pr
             </Button>
           ) : (
             <Button asChild size="sm" className="flex-1">
-              <Link to="/playground" search={{ community: entry.id, theme: effectiveThemeId }}>
+              <Link
+                to={`/playground?${new URLSearchParams({ community: entry.id, theme: effectiveThemeId }).toString()}`}
+              >
                 <SlidersHorizontal className="size-3.5" /> Playground
               </Link>
             </Button>

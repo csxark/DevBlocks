@@ -5,9 +5,9 @@ The built-in DevBlocks catalog: eight declarative component manifests (id, slug,
 ```ts
 import { registry, manifests, validateCatalog, resolveComponent } from "@devblocks/registry";
 
-registry.length;                 // 8
-manifests()[0];                  // plain JSON form
-validateCatalog();               // {} when every manifest passes the core schema
+registry.length; // 8
+manifests()[0]; // plain JSON form
+validateCatalog(); // {} when every manifest passes the core schema
 resolveComponent("devblocks/skill-matrix")?.defaults;
 ```
 

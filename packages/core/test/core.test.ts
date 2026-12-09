@@ -1,25 +1,42 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { emptyProfile, expandTemplate, parseProfile, readProfileField, resolveConfig, summarize, validateComponent, themes } from "@devblocks/core";
+import {
+  emptyProfile,
+  expandTemplate,
+  parseProfile,
+  readProfileField,
+  resolveConfig,
+  summarize,
+  validateComponent,
+  themes,
+} from "@devblocks/core";
 import { manifests, registry, validateCatalog } from "@devblocks/registry";
 
 describe("@devblocks/core", () => {
   it("ships no personal data as the default profile", () => {
-    expect(Object.values(emptyProfile).every((v) => v === "" || (Array.isArray(v) && v.length === 0))).toBe(true);
+    expect(
+      Object.values(emptyProfile).every((v) => v === "" || (Array.isArray(v) && v.length === 0)),
+    ).toBe(true);
     const r = parseProfile({ tagline: "hi" });
     expect(r.ok && r.profile.displayName).toBe("");
   });
 
   it("expands summary templates, dropping groups with empty values", () => {
     expect(expandTemplate("{name|Your name}", {})).toBe("Your name");
-    expect(expandTemplate("{title}[  ★ {stars:count}]", { title: "x", stars: 1500 })).toBe("x  ★ 1.5k");
+    expect(expandTemplate("{title}[  ★ {stars:count}]", { title: "x", stars: 1500 })).toBe(
+      "x  ★ 1.5k",
+    );
     expect(expandTemplate("{title}[  ★ {stars:count}]", { title: "x", stars: 0 })).toBe("x");
     expect(expandTemplate("[since {since}]", { since: "" })).toBe("");
   });
 
   it("resolves bound properties from declarative profile fields", () => {
     const hero = registry.find((c) => c.meta.slug === "profile-hero")!;
-    const profile = { ...emptyProfile, displayName: "Ada", links: [{ label: "x", url: "https://a.dev" }] };
+    const profile = {
+      ...emptyProfile,
+      displayName: "Ada",
+      links: [{ label: "x", url: "https://a.dev" }],
+    };
     const c = resolveConfig(hero, { username: "override" }, profile);
     expect(c["name"]).toBe("Ada");
     expect(c["username"]).toBe("override");
@@ -42,16 +59,26 @@ describe("@devblocks/core", () => {
       totalCommits: 1,
       totalIssueContributions: 0,
       totalPullRequestContributions: 0,
-      weeks: [{
-        firstDay: "2025-12-28",
-        days: [{ date: "2025-12-28", count: 1, level: 2, weekday: 0 }],
-      }],
+      weeks: [
+        {
+          firstDay: "2025-12-28",
+          days: [{ date: "2025-12-28", count: 1, level: 2, weekday: 0 }],
+        },
+      ],
     };
     expect(parseProfile({ username: "ada", githubContributionCalendar: calendar }).ok).toBe(true);
     expect(
       parseProfile({
         username: "ada",
-        githubContributionCalendar: { ...calendar, weeks: [{ ...calendar.weeks[0], days: [{ date: "2025-12-28", count: 1, level: 5, weekday: 0 }] }] },
+        githubContributionCalendar: {
+          ...calendar,
+          weeks: [
+            {
+              ...calendar.weeks[0],
+              days: [{ date: "2025-12-28", count: 1, level: 5, weekday: 0 }],
+            },
+          ],
+        },
       }).ok,
     ).toBe(false);
     expect(
@@ -70,8 +97,13 @@ describe("@devblocks/core", () => {
 
   it("flags a manifest that binds to an unknown profile field", () => {
     const hero = registry.find((c) => c.meta.slug === "profile-hero")!;
-    const broken = { ...hero, properties: [{ ...hero.properties[0]!, bind: { label: "x", field: "password" as never } }] };
-    expect(validateComponent(broken, themes).some((i) => i.message.includes("unknown profile field"))).toBe(true);
+    const broken = {
+      ...hero,
+      properties: [{ ...hero.properties[0]!, bind: { label: "x", field: "password" as never } }],
+    };
+    expect(
+      validateComponent(broken, themes).some((i) => i.message.includes("unknown profile field")),
+    ).toBe(true);
   });
 });
 
@@ -82,7 +114,8 @@ describe("@devblocks/registry", () => {
   });
 
   it("manifests are plain data with no functions anywhere", () => {
-    const hasFn = (v: unknown): boolean => typeof v === "function" || (!!v && typeof v === "object" && Object.values(v).some(hasFn));
+    const hasFn = (v: unknown): boolean =>
+      typeof v === "function" || (!!v && typeof v === "object" && Object.values(v).some(hasFn));
     expect(registry.some(hasFn)).toBe(false);
     expect(JSON.parse(JSON.stringify(manifests()))).toEqual(manifests());
   });

@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link } from "react-router";
 import { Eye, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ComponentPreview } from "@/components/preview/ComponentPreview";
@@ -6,13 +6,27 @@ import { getTheme } from "@devblocks/core";
 import type { RegistryComponent } from "@devblocks/core";
 import { FormatBadges } from "./FormatBadges";
 
-export function ComponentCard({ component, themeId = "github-dark" }: { component: RegistryComponent; themeId?: string }) {
+export function ComponentCard({
+  component,
+  themeId = "github-dark",
+}: {
+  component: RegistryComponent;
+  themeId?: string;
+}) {
   const { meta } = component;
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border bg-card shadow-(--shadow-panel) transition-colors hover:border-primary/40">
-      <Link to="/components/$slug" params={{ slug: meta.slug }} className="relative block h-56 overflow-hidden border-b bg-muted/40 p-5" aria-label={`${meta.name} preview`}>
+      <Link
+        to={`/components/${meta.slug}`}
+        className="relative block h-56 overflow-hidden border-b bg-muted/40 p-5"
+        aria-label={`${meta.name} preview`}
+      >
         <div className="pointer-events-none origin-top-left scale-[0.72]" style={{ width: "139%" }}>
-          <ComponentPreview component={component} config={component.defaults} theme={getTheme(themeId)} />
+          <ComponentPreview
+            component={component}
+            config={component.defaults}
+            theme={getTheme(themeId)}
+          />
         </div>
         <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-muted/80 to-transparent" />
       </Link>
@@ -27,10 +41,14 @@ export function ComponentCard({ component, themeId = "github-dark" }: { componen
         <p className="line-clamp-2 text-sm text-muted-foreground">{meta.description}</p>
         <div className="mt-auto flex gap-2 pt-1">
           <Button asChild size="sm" variant="outline" className="flex-1">
-            <Link to="/components/$slug" params={{ slug: meta.slug }}><Eye /> Preview</Link>
+            <Link to={`/components/${meta.slug}`}>
+              <Eye /> Preview
+            </Link>
           </Button>
           <Button asChild size="sm" className="flex-1">
-            <Link to="/playground" search={{ component: meta.slug }}><SlidersHorizontal /> Customize</Link>
+            <Link to={`/playground?component=${encodeURIComponent(meta.slug)}`}>
+              <SlidersHorizontal /> Customize
+            </Link>
           </Button>
         </div>
       </div>

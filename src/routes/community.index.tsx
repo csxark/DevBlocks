@@ -1,16 +1,30 @@
-import { Link, createFileRoute, useNavigate as useRouterNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { Globe, PackageSearch, Plus, RefreshCw, Search, Shield, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useDocumentMeta } from "@/application/DocumentHead";
 import { CommunityArtifactCard } from "@/components/community/CommunityArtifactCard";
 import { ComponentCard } from "@/components/registry/ComponentCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   addRemoteRegistrySource,
   getAvailableCommunityArtifacts,
@@ -41,22 +55,33 @@ const schema = z.object({
 
 type CommunitySearch = z.infer<typeof schema>;
 
-export const Route = createFileRoute("/community/")({
-  validateSearch: schema,
-  head: () => ({
-    meta: [
-      { title: "Community Registry — DevBlocks" },
-      { name: "description", content: "Discover declarative DevBlocks component presets and compositions." },
-    ],
-  }),
-  component: CommunityGalleryPage,
-});
+function buildCommunitySearchParams(next: CommunitySearch): URLSearchParams {
+  const params = new URLSearchParams();
+  if (next.q) params.set("q", next.q);
+  if (next.category && next.category !== "all") params.set("category", next.category);
+  if (next.theme && next.theme !== "all") params.set("theme", next.theme);
+  if (next.type && next.type !== "all") params.set("type", next.type);
+  if (next.sort && next.sort !== "name") params.set("sort", next.sort);
+  if (next.page && next.page > 1) params.set("page", String(next.page));
+  return params;
+}
 
-function CommunityGalleryPage() {
-  const search = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const routerNavigate = useRouterNavigate();
+export function CommunityGalleryPage() {
+  useDocumentMeta({
+    title: "Community Registry — DevBlocks",
+    description: "Discover declarative DevBlocks component presets and compositions.",
+    ogType: "website",
+    twitterCard: "summary",
+  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = schema.parse(Object.fromEntries(searchParams.entries()));
+  const latestSearchRef = useRef<CommunitySearch>(search);
+  const navigate = useNavigate();
   const store = useCommunityStore();
+
+  useEffect(() => {
+    latestSearchRef.current = schema.parse(Object.fromEntries(searchParams.entries()));
+  }, [searchParams]);
 
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -65,8 +90,11 @@ function CommunityGalleryPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [sourceError, setSourceError] = useState<string | null>(null);
 
-  const set = (patch: Partial<CommunitySearch>) =>
-    navigate({ to: "/community", search: { ...search, page: 1, ...patch }, replace: true });
+  const set = (patch: Partial<CommunitySearch>) => {
+    const next = { ...latestSearchRef.current, page: 1, ...patch };
+    latestSearchRef.current = next;
+    setSearchParams(buildCommunitySearchParams(next), { replace: true });
+  };
 
   const allCommunity = getAvailableCommunityArtifacts();
   const communityPage =
@@ -93,14 +121,20 @@ function CommunityGalleryPage() {
       toast.error(resolved.error);
       return;
     }
-    const inst = installCommunityManifest(resolved.manifest, resolved.sha256, resolved.registrySource);
+    const inst = installCommunityManifest(
+      resolved.manifest,
+      resolved.sha256,
+      resolved.registrySource,
+    );
     if (!inst.ok) {
       toast.error(inst.error);
       return;
     }
     const theme = search.theme !== "all" ? search.theme : resolved.manifest.defaultTheme;
     toast.success(`Installed ${resolved.manifest.name}`);
-    routerNavigate({ to: "/playground", search: { community: resolved.manifest.id, theme } });
+    navigate(
+      `/playground?${new URLSearchParams({ community: resolved.manifest.id, theme }).toString()}`,
+    );
   };
 
   const handleAddSource = async (e: React.FormEvent) => {
@@ -113,7 +147,9 @@ function CommunityGalleryPage() {
         setSourceError(res.error);
         return;
       }
-      toast.success(`Added registry "${res.source.name}" (${res.source.index?.artifactCount ?? 0} artifacts)`);
+      toast.success(
+        `Added registry "${res.source.name}" (${res.source.index?.artifactCount ?? 0} artifacts)`,
+      );
       setNewName("");
       setNewUrl("");
     } finally {
@@ -126,7 +162,9 @@ function CommunityGalleryPage() {
     try {
       const { failed } = await refreshRemoteRegistries();
       if (failed.length) {
-        toast.warning(`Failed to refresh: ${failed.join(", ")}. Cached entries kept where available.`);
+        toast.warning(
+          `Failed to refresh: ${failed.join(", ")}. Cached entries kept where available.`,
+        );
       } else {
         toast.success("Refreshed registry indexes");
       }
@@ -142,14 +180,19 @@ function CommunityGalleryPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <p className="font-mono text-xs uppercase tracking-widest text-primary">Community Registry</p>
+            <p className="font-mono text-xs uppercase tracking-widest text-primary">
+              Community Registry
+            </p>
             <Badge variant="outline" className="gap-1 text-[10px]">
               <Shield className="size-3 text-primary" aria-hidden /> Declarative only · No remote JS
             </Badge>
           </div>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Community presets &amp; compositions</h1>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+            Community presets &amp; compositions
+          </h1>
           <p className="mt-2 max-w-2xl text-muted-foreground">
-            Discover validated component presets and multi-block compositions that render strictly through DevBlocks&apos; eight trusted built-in renderers.
+            Discover validated component presets and multi-block compositions that render strictly
+            through DevBlocks&apos; eight trusted built-in renderers.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -163,7 +206,8 @@ function CommunityGalleryPage() {
               <DialogHeader>
                 <DialogTitle>Configured Registry Sources</DialogTitle>
                 <DialogDescription>
-                  Static HTTPS JSON registries only. Remote manifests are schema-validated and hash-checked against their index; no code is executed and no tokens are sent.
+                  Static HTTPS JSON registries only. Remote manifests are schema-validated and
+                  hash-checked against their index; no code is executed and no tokens are sent.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
@@ -173,7 +217,8 @@ function CommunityGalleryPage() {
                     <Badge variant="secondary">Built-in · Offline</Badge>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Contains local development sample presets and compositions. Not a published community marketplace.
+                    Contains local development sample presets and compositions. Not a published
+                    community marketplace.
                   </p>
                 </div>
 
@@ -206,7 +251,8 @@ function CommunityGalleryPage() {
 
                 {store.registries.length > 0 && (
                   <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
-                    <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh indexes
+                    <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh
+                    indexes
                   </Button>
                 )}
 
@@ -214,11 +260,23 @@ function CommunityGalleryPage() {
                   <p className="text-sm font-medium">Add HTTPS Registry</p>
                   <div className="space-y-1.5">
                     <Label htmlFor="reg-name">Alias</Label>
-                    <Input id="reg-name" placeholder="my-team" value={newName} onChange={(e) => setNewName(e.target.value)} required />
+                    <Input
+                      id="reg-name"
+                      placeholder="my-team"
+                      value={newName}
+                      onChange={(e) => setNewName(e.target.value)}
+                      required
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="reg-url">Registry Index URL (HTTPS)</Label>
-                    <Input id="reg-url" placeholder="https://example.org/registry.json" value={newUrl} onChange={(e) => setNewUrl(e.target.value)} required />
+                    <Input
+                      id="reg-url"
+                      placeholder="https://example.org/registry.json"
+                      value={newUrl}
+                      onChange={(e) => setNewUrl(e.target.value)}
+                      required
+                    />
                   </div>
                   {sourceError && (
                     <p role="alert" className="text-xs text-destructive">
@@ -240,12 +298,19 @@ function CommunityGalleryPage() {
       </div>
 
       <div className="mt-6 rounded-lg border bg-card/70 px-4 py-3 text-xs text-muted-foreground">
-        <strong className="text-foreground">Local Examples Notice:</strong> Sample entries bundled with this build are local development examples for testing presets and compositions — they are not published third-party packages. Installed community artifacts remain cached locally and continue rendering offline.
+        <strong className="text-foreground">Local Examples Notice:</strong> Sample entries bundled
+        with this build are local development examples for testing presets and compositions — they
+        are not published third-party packages. Installed community artifacts remain cached locally
+        and continue rendering offline.
       </div>
 
       {staleRegistries.length > 0 && (
-        <div role="status" className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-          One or more configured registries are currently unavailable ({staleRegistries.map((r) => r.name).join(", ")}). Showing cached entries where available.
+        <div
+          role="status"
+          className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+        >
+          One or more configured registries are currently unavailable (
+          {staleRegistries.map((r) => r.name).join(", ")}). Showing cached entries where available.
         </div>
       )}
 
@@ -260,7 +325,10 @@ function CommunityGalleryPage() {
             className="h-10 pl-9"
           />
         </div>
-        <Select value={search.type} onValueChange={(v) => set({ type: v as CommunitySearch["type"] })}>
+        <Select
+          value={search.type}
+          onValueChange={(v) => set({ type: v as CommunitySearch["type"] })}
+        >
           <SelectTrigger className="h-10 w-44" aria-label="Artifact type">
             <SelectValue />
           </SelectTrigger>
@@ -284,7 +352,10 @@ function CommunityGalleryPage() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={search.sort} onValueChange={(v) => set({ sort: v as CommunitySearch["sort"] })}>
+        <Select
+          value={search.sort}
+          onValueChange={(v) => set({ sort: v as CommunitySearch["sort"] })}
+        >
           <SelectTrigger className="h-10 w-36" aria-label="Sort artifacts">
             <SelectValue />
           </SelectTrigger>
@@ -305,7 +376,9 @@ function CommunityGalleryPage() {
               onClick={() => set({ category: cat })}
               aria-pressed={active}
               className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-                active ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground"
+                active
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "bg-card text-muted-foreground hover:text-foreground"
               }`}
             >
               {cat === "all" ? "All" : cat}
@@ -318,7 +391,9 @@ function CommunityGalleryPage() {
         <div className="mt-12 flex flex-col items-center rounded-xl border border-dashed py-16 text-center">
           <PackageSearch className="size-8 text-muted-foreground" />
           <p className="mt-3 font-medium">No matching artifacts</p>
-          <p className="mt-1 text-sm text-muted-foreground">Try adjusting your search query, theme, or artifact type filter.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Try adjusting your search query, theme, or artifact type filter.
+          </p>
           <Button
             variant="outline"
             size="sm"
@@ -342,7 +417,11 @@ function CommunityGalleryPage() {
                       size="sm"
                       variant="outline"
                       disabled={communityPage.page <= 1}
-                      onClick={() => navigate({ to: "/community", search: { ...search, page: communityPage.page - 1 }, replace: true })}
+                      onClick={() => {
+                        const next = { ...latestSearchRef.current, page: communityPage.page - 1 };
+                        latestSearchRef.current = next;
+                        setSearchParams(buildCommunitySearchParams(next), { replace: true });
+                      }}
                     >
                       Previous
                     </Button>
@@ -353,7 +432,11 @@ function CommunityGalleryPage() {
                       size="sm"
                       variant="outline"
                       disabled={communityPage.page >= communityPage.totalPages}
-                      onClick={() => navigate({ to: "/community", search: { ...search, page: communityPage.page + 1 }, replace: true })}
+                      onClick={() => {
+                        const next = { ...latestSearchRef.current, page: communityPage.page + 1 };
+                        latestSearchRef.current = next;
+                        setSearchParams(buildCommunitySearchParams(next), { replace: true });
+                      }}
                     >
                       Next
                     </Button>
@@ -362,8 +445,12 @@ function CommunityGalleryPage() {
               </div>
               <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {communityPage.items.map((item) => {
-                  const installed = store.installed.find((i) => i.manifest.id === item.entry.id)?.manifest;
-                  const sample = installed ?? (item.entry.sample ? resolveSampleArtifact(item.entry.id) : undefined);
+                  const installed = store.installed.find(
+                    (i) => i.manifest.id === item.entry.id,
+                  )?.manifest;
+                  const sample =
+                    installed ??
+                    (item.entry.sample ? resolveSampleArtifact(item.entry.id) : undefined);
                   return (
                     <CommunityArtifactCard
                       key={`${item.registryId}:${item.entry.id}`}
@@ -387,7 +474,8 @@ function CommunityGalleryPage() {
                 <Badge variant="secondary">Core Trusted Implementations</Badge>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                Every community preset and composition renders through one or more of these eight built-in renderers.
+                Every community preset and composition renders through one or more of these eight
+                built-in renderers.
               </p>
               <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {builtInResults.map((c) => (

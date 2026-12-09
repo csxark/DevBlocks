@@ -935,5 +935,3 @@ export async function handleGithubContributionRequest(
     throw error;
   }
 }
-
-export type GithubAuthorizationAvailability = Availability;

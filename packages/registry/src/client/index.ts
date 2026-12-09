@@ -1,7 +1,21 @@
-import { DEFAULT_COMPATIBILITY_ENV, type CompatibilityEnvironment } from "../compatibility/index.ts";
+import {
+  DEFAULT_COMPATIBILITY_ENV,
+  type CompatibilityEnvironment,
+} from "../compatibility/index.ts";
 import { MAX_MANIFEST_BYTES, MAX_REGISTRY_INDEX_BYTES } from "../schemas/index.ts";
-import type { CommunityArtifactManifest, RegistryIndex, RegistryIndexEntry, ValidationIssueDetail } from "../types/index.ts";
-import { utf8ByteLength, validateManifestJson, validateRegistryIndex, validateRegistryUrl, validateSafeHttpsUrl } from "../validation/index.ts";
+import type {
+  CommunityArtifactManifest,
+  RegistryIndex,
+  RegistryIndexEntry,
+  ValidationIssueDetail,
+} from "../types/index.ts";
+import {
+  utf8ByteLength,
+  validateManifestJson,
+  validateRegistryIndex,
+  validateRegistryUrl,
+  validateSafeHttpsUrl,
+} from "../validation/index.ts";
 
 export interface CachedRegistryPayload<T> {
   url: string;
@@ -48,7 +62,10 @@ export interface RegistryClientOptions {
 }
 
 /** Resolves a relative `manifestPath` against an HTTPS registry index URL, keeping the exact same origin. */
-export function resolveManifestUrl(registryIndexUrl: string, manifestPath: string): { ok: true; url: string } | { ok: false; error: string } {
+export function resolveManifestUrl(
+  registryIndexUrl: string,
+  manifestPath: string,
+): { ok: true; url: string } | { ok: false; error: string } {
   const indexCheck = validateRegistryUrl(registryIndexUrl);
   if (!indexCheck.ok) return indexCheck;
   if (manifestPath.startsWith("/") || manifestPath.includes("..") || manifestPath.includes("\\")) {
@@ -77,7 +94,10 @@ export class RegistryClient {
   private readonly env: CompatibilityEnvironment;
 
   private readonly indexCache = new Map<string, CachedRegistryPayload<RegistryIndex>>();
-  private readonly manifestCache = new Map<string, CachedRegistryPayload<CommunityArtifactManifest>>();
+  private readonly manifestCache = new Map<
+    string,
+    CachedRegistryPayload<CommunityArtifactManifest>
+  >();
   private readonly inFlight = new Map<string, Promise<RegistryClientResult<unknown>>>();
 
   constructor(opts: RegistryClientOptions = {}) {
@@ -89,13 +109,19 @@ export class RegistryClient {
     this.env = opts.env ?? DEFAULT_COMPATIBILITY_ENV;
   }
 
-  getCachedIndex(url: string, now = Date.now()): { payload: CachedRegistryPayload<RegistryIndex>; stale: boolean } | null {
+  getCachedIndex(
+    url: string,
+    now = Date.now(),
+  ): { payload: CachedRegistryPayload<RegistryIndex>; stale: boolean } | null {
     const hit = this.indexCache.get(url);
     if (!hit) return null;
     return { payload: hit, stale: now > hit.expiresAt };
   }
 
-  getCachedManifest(url: string, now = Date.now()): { payload: CachedRegistryPayload<CommunityArtifactManifest>; stale: boolean } | null {
+  getCachedManifest(
+    url: string,
+    now = Date.now(),
+  ): { payload: CachedRegistryPayload<CommunityArtifactManifest>; stale: boolean } | null {
     const hit = this.manifestCache.get(url);
     if (!hit) return null;
     return { payload: hit, stale: now > hit.expiresAt };
@@ -122,10 +148,16 @@ export class RegistryClient {
   private async fetchSafeText(
     url: string,
     maxBytes: number,
-  ): Promise<{ ok: true; text: string } | { ok: false; code: RegistryFetchErrorCode; error: string }> {
+  ): Promise<
+    { ok: true; text: string } | { ok: false; code: RegistryFetchErrorCode; error: string }
+  > {
     const fetchFn = this.fetcher ?? globalThis.fetch;
     if (!fetchFn) {
-      return { ok: false, code: "NETWORK_ERROR", error: "Fetch API is unavailable in this environment." };
+      return {
+        ok: false,
+        code: "NETWORK_ERROR",
+        error: "Fetch API is unavailable in this environment.",
+      };
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -140,7 +172,11 @@ export class RegistryClient {
         signal: controller.signal,
       });
       if (res.redirected || (res.status >= 300 && res.status < 400)) {
-        return { ok: false, code: "REDIRECT_BLOCKED", error: `Redirects are blocked for registry requests (${res.status}).` };
+        return {
+          ok: false,
+          code: "REDIRECT_BLOCKED",
+          error: `Redirects are blocked for registry requests (${res.status}).`,
+        };
       }
       if (!res.ok) {
         return { ok: false, code: "HTTP_ERROR", error: `Registry returned HTTP ${res.status}.` };
@@ -149,22 +185,38 @@ export class RegistryClient {
       if (lenHeader) {
         const declared = Number(lenHeader);
         if (Number.isFinite(declared) && declared > maxBytes) {
-          return { ok: false, code: "RESPONSE_TOO_LARGE", error: `Response Content-Length (${declared} bytes) exceeds limit (${maxBytes} bytes).` };
+          return {
+            ok: false,
+            code: "RESPONSE_TOO_LARGE",
+            error: `Response Content-Length (${declared} bytes) exceeds limit (${maxBytes} bytes).`,
+          };
         }
       }
       const text = await res.text();
       const actualBytes = utf8ByteLength(text);
       if (actualBytes > maxBytes) {
-        return { ok: false, code: "RESPONSE_TOO_LARGE", error: `Response body (${actualBytes} bytes) exceeds limit (${maxBytes} bytes).` };
+        return {
+          ok: false,
+          code: "RESPONSE_TOO_LARGE",
+          error: `Response body (${actualBytes} bytes) exceeds limit (${maxBytes} bytes).`,
+        };
       }
       return { ok: true, text };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (e instanceof Error && e.name === "AbortError") {
-        return { ok: false, code: "TIMEOUT", error: `Registry request timed out after ${this.timeoutMs} ms.` };
+        return {
+          ok: false,
+          code: "TIMEOUT",
+          error: `Registry request timed out after ${this.timeoutMs} ms.`,
+        };
       }
       if (/redirect/i.test(msg)) {
-        return { ok: false, code: "REDIRECT_BLOCKED", error: `Redirects are blocked for registry requests: ${msg}` };
+        return {
+          ok: false,
+          code: "REDIRECT_BLOCKED",
+          error: `Redirects are blocked for registry requests: ${msg}`,
+        };
       }
       return { ok: false, code: "NETWORK_ERROR", error: `Network request failed: ${msg}` };
     } finally {
@@ -174,7 +226,11 @@ export class RegistryClient {
 
   async fetchIndex(
     registryUrl: string,
-    opts: { refresh?: boolean | undefined; allowStaleOnError?: boolean | undefined; now?: number | undefined } = {},
+    opts: {
+      refresh?: boolean | undefined;
+      allowStaleOnError?: boolean | undefined;
+      now?: number | undefined;
+    } = {},
   ): Promise<RegistryClientResult<RegistryIndex>> {
     const urlCheck = validateRegistryUrl(registryUrl);
     if (!urlCheck.ok) {
@@ -254,7 +310,11 @@ export class RegistryClient {
   async fetchManifest(
     registryIndexUrl: string,
     entry: RegistryIndexEntry,
-    opts: { refresh?: boolean | undefined; allowStaleOnError?: boolean | undefined; now?: number | undefined } = {},
+    opts: {
+      refresh?: boolean | undefined;
+      allowStaleOnError?: boolean | undefined;
+      now?: number | undefined;
+    } = {},
   ): Promise<RegistryClientResult<CommunityArtifactManifest>> {
     const resolved = resolveManifestUrl(registryIndexUrl, entry.manifestPath);
     if (!resolved.ok) {
@@ -295,9 +355,14 @@ export class RegistryClient {
         return res;
       }
 
-      const validated = validateManifestJson(res.text, { expectedSha256: entry.sha256, env: this.env });
+      const validated = validateManifestJson(res.text, {
+        expectedSha256: entry.sha256,
+        env: this.env,
+      });
       if (!validated.valid || !validated.manifest) {
-        const hasHashErr = validated.issues.some((i) => i.code === "HASH_MISMATCH" || i.code === "MALFORMED_HASH");
+        const hasHashErr = validated.issues.some(
+          (i) => i.code === "HASH_MISMATCH" || i.code === "MALFORMED_HASH",
+        );
         return {
           ok: false,
           code: hasHashErr ? "HASH_MISMATCH" : "VALIDATION_ERROR",

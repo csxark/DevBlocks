@@ -12,6 +12,9 @@ export default defineConfig({
     include: ["src/**/*.{test,spec}.{ts,tsx}", "packages/*/test/**/*.test.{ts,tsx}"],
   },
   resolve: {
-    alias: [...workspaceAliases, { find: /^@\//, replacement: path.resolve(__dirname, "./src") + "/" }],
+    alias: [
+      ...workspaceAliases,
+      { find: /^@\//, replacement: path.resolve(__dirname, "./src") + "/" },
+    ],
   },
 });

@@ -9,12 +9,26 @@ import { maintainerCard } from "./manifests/maintainer-card.ts";
 import { techStackGrid } from "./manifests/tech-stack-grid.ts";
 
 export const registry: ComponentManifest[] = [
-  profileHero, developerStats, skillMatrix, projectShowcase,
-  contributionTimeline, terminalIntro, maintainerCard, techStackGrid,
+  profileHero,
+  developerStats,
+  skillMatrix,
+  projectShowcase,
+  contributionTimeline,
+  terminalIntro,
+  maintainerCard,
+  techStackGrid,
 ];
 
 export const categories: ComponentCategory[] = [
-  "Profile", "Statistics", "Skills", "Projects", "Contributions", "Animations", "Developer Tools", "Banners", "Community",
+  "Profile",
+  "Statistics",
+  "Skills",
+  "Projects",
+  "Contributions",
+  "Animations",
+  "Developer Tools",
+  "Banners",
+  "Community",
 ];
 
 export function getComponent(slug: string): ComponentManifest | undefined {

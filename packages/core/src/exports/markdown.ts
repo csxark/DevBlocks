@@ -14,9 +14,19 @@ export function altText(component: RegistryComponent, config: ComponentConfigura
 }
 
 /** Markdown image syntax with a relative path. `[`, `]` and newlines are removed from alt text. */
-export function renderMarkdown(component: RegistryComponent, config: ComponentConfiguration, theme: ThemeDefinition, assetPath?: string): string {
+export function renderMarkdown(
+  component: RegistryComponent,
+  config: ComponentConfiguration,
+  theme: ThemeDefinition,
+  assetPath?: string,
+): string {
   const src = assetPath ?? `./assets/devblocks/${svgFilename(component, theme)}`;
-  const alt = altText(component, config).replace(/[[\]\n\r]/g, " ").replace(/\s+/g, " ").trim();
-  return [`<!-- DevBlocks · ${component.meta.slug} · theme: ${theme.id} -->`, `![${alt}](${src.replace(/[()\s]/g, encodeURIComponent)})`].join("\n");
+  const alt = altText(component, config)
+    .replace(/[[\]\n\r]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return [
+    `<!-- DevBlocks · ${component.meta.slug} · theme: ${theme.id} -->`,
+    `![${alt}](${src.replace(/[()\s]/g, encodeURIComponent)})`,
+  ].join("\n");
 }
-

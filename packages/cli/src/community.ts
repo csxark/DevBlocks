@@ -36,7 +36,14 @@ import {
   type ValidationIssueDetail,
 } from "@devblocks/registry";
 import type { ComponentConfiguration, ComponentManifest } from "@devblocks/core";
-import { CONFIG_FILE, MAX_COMPONENTS, parseConfigText, serializeConfig, type ComponentEntry, type DevBlocksProjectConfig } from "./config.ts";
+import {
+  CONFIG_FILE,
+  MAX_COMPONENTS,
+  parseConfigText,
+  serializeConfig,
+  type ComponentEntry,
+  type DevBlocksProjectConfig,
+} from "./config.ts";
 import { exists, readSmallText, resolveInside, toPosixRel, writeText } from "./fs-safe.ts";
 import type { GlobalOptions, Io } from "./output.ts";
 import { Reporter } from "./output.ts";
@@ -62,7 +69,10 @@ export function isCommunitySpecifier(id: string): boolean {
   return id.includes(":") || id.includes(".");
 }
 
-function parseArtifactSpecifier(raw: string): { registryHint?: string | undefined; artifactId: string } {
+function parseArtifactSpecifier(raw: string): {
+  registryHint?: string | undefined;
+  artifactId: string;
+} {
   const colon = raw.indexOf(":");
   if (colon > 0) {
     return {
@@ -93,7 +103,9 @@ export async function readLockfile(root: string): Promise<DevBlocksLockfile> {
   }
   const parsed = lockfileSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new Error(`${LOCKFILE_FILE} failed validation: ${parsed.error.issues.map((i) => i.message).join("; ")}`);
+    throw new Error(
+      `${LOCKFILE_FILE} failed validation: ${parsed.error.issues.map((i) => i.message).join("; ")}`,
+    );
   }
   return parsed.data as DevBlocksLockfile;
 }
@@ -103,7 +115,9 @@ export async function writeLockfile(root: string, lockfile: DevBlocksLockfile): 
   await writeText(target, JSON.stringify(lockfile, null, 2) + "\n");
 }
 
-export async function readConfiguredRegistries(root: string): Promise<{ version: 1; registries: ConfiguredRegistrySource[] }> {
+export async function readConfiguredRegistries(
+  root: string,
+): Promise<{ version: 1; registries: ConfiguredRegistrySource[] }> {
   const target = await resolveInside(root, REGISTRIES_FILE, "registries config");
   const text = await readSmallText(target);
   if (text === null) return { version: 1, registries: [] };
@@ -115,18 +129,30 @@ export async function readConfiguredRegistries(root: string): Promise<{ version:
   }
   const parsed = configuredRegistriesFileSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new Error(`${REGISTRIES_FILE} failed validation: ${parsed.error.issues.map((i) => i.message).join("; ")}`);
+    throw new Error(
+      `${REGISTRIES_FILE} failed validation: ${parsed.error.issues.map((i) => i.message).join("; ")}`,
+    );
   }
   return parsed.data;
 }
 
-async function writeConfiguredRegistries(root: string, registries: ConfiguredRegistrySource[]): Promise<void> {
+async function writeConfiguredRegistries(
+  root: string,
+  registries: ConfiguredRegistrySource[],
+): Promise<void> {
   const target = await resolveInside(root, REGISTRIES_FILE, "registries config");
   await writeText(target, JSON.stringify({ version: 1, registries }, null, 2) + "\n");
 }
 
-async function readCachedIndex(root: string, registryName: string): Promise<CachedIndexFile | null> {
-  const target = await resolveInside(root, `${REGISTRY_CACHE_DIR}/${registryName}.index.json`, "registry cache");
+async function readCachedIndex(
+  root: string,
+  registryName: string,
+): Promise<CachedIndexFile | null> {
+  const target = await resolveInside(
+    root,
+    `${REGISTRY_CACHE_DIR}/${registryName}.index.json`,
+    "registry cache",
+  );
   const text = await readSmallText(target, MAX_REGISTRY_INDEX_BYTES + 4096);
   if (text === null) return null;
   try {
@@ -139,8 +165,16 @@ async function readCachedIndex(root: string, registryName: string): Promise<Cach
   }
 }
 
-async function writeCachedIndex(root: string, registryName: string, payload: CachedIndexFile): Promise<void> {
-  const target = await resolveInside(root, `${REGISTRY_CACHE_DIR}/${registryName}.index.json`, "registry cache");
+async function writeCachedIndex(
+  root: string,
+  registryName: string,
+  payload: CachedIndexFile,
+): Promise<void> {
+  const target = await resolveInside(
+    root,
+    `${REGISTRY_CACHE_DIR}/${registryName}.index.json`,
+    "registry cache",
+  );
   await writeText(target, JSON.stringify(payload, null, 2) + "\n", MAX_REGISTRY_INDEX_BYTES + 4096);
 }
 
@@ -148,7 +182,8 @@ async function removeFileSafe(root: string, relPath: string, label: string): Pro
   const target = await resolveInside(root, relPath, label);
   try {
     const st = await lstat(target);
-    if (st.isSymbolicLink()) throw new Error(`${relPath} is a symlink; DevBlocks will not remove it.`);
+    if (st.isSymbolicLink())
+      throw new Error(`${relPath} is a symlink; DevBlocks will not remove it.`);
     if (st.isFile()) await unlink(target);
   } catch (e) {
     if ((e as NodeJS.ErrnoException)?.code === "ENOENT") return;
@@ -160,7 +195,9 @@ export async function readInstalledCommunityManifest(
   root: string,
   artifactId: string,
   expectedSha256?: string,
-): Promise<{ ok: true; manifest: CommunityArtifactManifest; rawText: string } | { ok: false; error: string }> {
+): Promise<
+  { ok: true; manifest: CommunityArtifactManifest; rawText: string } | { ok: false; error: string }
+> {
   const rel = `${COMMUNITY_DIR}/${artifactId}.manifest.json`;
   const target = await resolveInside(root, rel, "community manifest");
   const text = await readSmallText(target, MAX_MANIFEST_BYTES);
@@ -230,7 +267,11 @@ export async function expandProjectComponentsOffline(
       try {
         lockfile = await readLockfile(root);
       } catch (e) {
-        issues.push({ severity: "error", where, message: e instanceof Error ? e.message : String(e) });
+        issues.push({
+          severity: "error",
+          where,
+          message: e instanceof Error ? e.message : String(e),
+        });
         continue;
       }
     }
@@ -253,13 +294,21 @@ export async function expandProjectComponentsOffline(
 
     const manifest = loaded.manifest;
     if (manifest.deprecated?.deprecated) {
-      issues.push({ severity: "warning", where, message: `Deprecated artifact: ${manifest.deprecated.message}` });
+      issues.push({
+        severity: "warning",
+        where,
+        message: `Deprecated artifact: ${manifest.deprecated.message}`,
+      });
     }
 
     if (manifest.type === "component-preset") {
       const target = resolveTrustedRenderer(manifest.renderer);
       if (!target) {
-        issues.push({ severity: "error", where, message: `Untrusted renderer “${manifest.renderer}”.` });
+        issues.push({
+          severity: "error",
+          where,
+          message: `Untrusted renderer “${manifest.renderer}”.`,
+        });
         continue;
       }
       units.push({
@@ -274,7 +323,11 @@ export async function expandProjectComponentsOffline(
       for (const [idx, item] of manifest.components.entries()) {
         const target = resolveTrustedRenderer(item.renderer);
         if (!target) {
-          issues.push({ severity: "error", where, message: `Untrusted renderer “${item.renderer}” at item ${idx}.` });
+          issues.push({
+            severity: "error",
+            where,
+            message: `Untrusted renderer “${item.renderer}” at item ${idx}.`,
+          });
           continue;
         }
         const allowedKeys = new Set(target.properties.map((p) => p.key));
@@ -331,13 +384,21 @@ export async function registryList(ctx: CliCtx): Promise<number> {
     return 0;
   }
 
-  ctx.r.info(`${ctx.r.c.bold("devblocks-examples")}  ${SAMPLE_REGISTRY_INDEX.name} ${ctx.r.c.dim(`(${SAMPLE_REGISTRY_INDEX.artifactCount} local examples · offline)`)}`);
+  ctx.r.info(
+    `${ctx.r.c.bold("devblocks-examples")}  ${SAMPLE_REGISTRY_INDEX.name} ${ctx.r.c.dim(`(${SAMPLE_REGISTRY_INDEX.artifactCount} local examples · offline)`)}`,
+  );
   if (!rows.length) {
-    ctx.r.info(ctx.r.c.dim("No remote community registries configured. Use `devblocks registry add <name> <https-url>`."));
+    ctx.r.info(
+      ctx.r.c.dim(
+        "No remote community registries configured. Use `devblocks registry add <name> <https-url>`.",
+      ),
+    );
     return 0;
   }
   for (const r of rows) {
-    const cacheText = r.cached ? `cached ${r.artifactCount} artifacts (${r.cachedAt})` : "not cached";
+    const cacheText = r.cached
+      ? `cached ${r.artifactCount} artifacts (${r.cachedAt})`
+      : "not cached";
     ctx.r.info(`${ctx.r.c.bold(r.name)}  ${r.url} ${ctx.r.c.dim(`· ${cacheText}`)}`);
   }
   return 0;
@@ -346,7 +407,9 @@ export async function registryList(ctx: CliCtx): Promise<number> {
 export async function registryAdd(ctx: CliCtx, name: string, url: string): Promise<number> {
   const root = path.resolve(ctx.opts.cwd);
   if (!SLUG_REGEX.test(name) || name === "community" || name === "devblocks-examples") {
-    ctx.r.error(`Invalid registry name “${name}”. Use lowercase words joined by hyphens (and not reserved names).`);
+    ctx.r.error(
+      `Invalid registry name “${name}”. Use lowercase words joined by hyphens (and not reserved names).`,
+    );
     return 1;
   }
   const urlCheck = validateRegistryUrl(url);
@@ -391,8 +454,20 @@ export async function registryAdd(ctx: CliCtx, name: string, url: string): Promi
     });
   }
 
-  ctx.r.success(`${ctx.opts.dryRun ? "Would add" : "Added"} registry “${name}” (${fetched.data.artifactCount} artifacts).`);
-  ctx.r.json({ ok: true, dryRun: ctx.opts.dryRun, registry: entry, index: { id: fetched.data.id, name: fetched.data.name, version: fetched.data.version, artifactCount: fetched.data.artifactCount } });
+  ctx.r.success(
+    `${ctx.opts.dryRun ? "Would add" : "Added"} registry “${name}” (${fetched.data.artifactCount} artifacts).`,
+  );
+  ctx.r.json({
+    ok: true,
+    dryRun: ctx.opts.dryRun,
+    registry: entry,
+    index: {
+      id: fetched.data.id,
+      name: fetched.data.name,
+      version: fetched.data.version,
+      artifactCount: fetched.data.artifactCount,
+    },
+  });
   return 0;
 }
 
@@ -417,19 +492,29 @@ export async function registryRemove(ctx: CliCtx, name: string): Promise<number>
 export async function registryUpdate(ctx: CliCtx, name?: string): Promise<number> {
   const root = path.resolve(ctx.opts.cwd);
   const cfg = await readConfiguredRegistries(root);
-  const targets = name ? cfg.registries.filter((r) => r.name === name) : cfg.registries.filter((r) => r.enabled);
+  const targets = name
+    ? cfg.registries.filter((r) => r.name === name)
+    : cfg.registries.filter((r) => r.enabled);
   if (name && targets.length === 0) {
     ctx.r.error(`Registry “${name}” is not configured.`);
     return 1;
   }
   if (targets.length === 0) {
-    ctx.r.info("No remote registries configured. Local sample registry is always up to date offline.");
+    ctx.r.info(
+      "No remote registries configured. Local sample registry is always up to date offline.",
+    );
     ctx.r.json({ ok: true, updated: [] });
     return 0;
   }
 
   const client = new RegistryClient();
-  const results: { name: string; ok: boolean; artifactCount?: number; error?: string; staleFallback?: boolean }[] = [];
+  const results: {
+    name: string;
+    ok: boolean;
+    artifactCount?: number;
+    error?: string;
+    staleFallback?: boolean;
+  }[] = [];
   for (const r of targets) {
     ctx.r.step(`Updating ${r.name} (${r.url})`);
     const res = await client.fetchIndex(r.url, { refresh: true, allowStaleOnError: false });
@@ -481,7 +566,11 @@ export async function registryValidateDir(ctx: CliCtx, dirArg: string): Promise<
       const manifestMap: Record<string, string> = {};
       for (const entry of idxRes.index.artifacts) {
         try {
-          const mFull = await resolveInside(targetDir, entry.manifestPath, `manifestPath (${entry.id})`);
+          const mFull = await resolveInside(
+            targetDir,
+            entry.manifestPath,
+            `manifestPath (${entry.id})`,
+          );
           const mText = await readSmallText(mFull, MAX_MANIFEST_BYTES);
           if (mText !== null) manifestMap[entry.manifestPath] = mText;
         } catch (e) {
@@ -501,11 +590,18 @@ export async function registryValidateDir(ctx: CliCtx, dirArg: string): Promise<
       else ctx.r.warn(`${i.path}: [${i.code}] ${i.message}`);
     }
     if (!errors.length) {
-      ctx.r.success(`Validated registry directory ${toPosixRel(root, targetDir)} (${idxRes.index?.artifactCount ?? 0} artifacts).`);
+      ctx.r.success(
+        `Validated registry directory ${toPosixRel(root, targetDir)} (${idxRes.index?.artifactCount ?? 0} artifacts).`,
+      );
     } else {
       ctx.r.error(`Registry validation failed with ${errors.length} error(s).`);
     }
-    ctx.r.json({ ok: errors.length === 0, mode: "registry", artifactCount: idxRes.index?.artifactCount ?? 0, issues });
+    ctx.r.json({
+      ok: errors.length === 0,
+      mode: "registry",
+      artifactCount: idxRes.index?.artifactCount ?? 0,
+      issues,
+    });
     return errors.length ? 1 : 0;
   }
 
@@ -523,7 +619,9 @@ export async function registryValidateDir(ctx: CliCtx, dirArg: string): Promise<
     }
     const errors = issues.filter((i) => i.severity === "error");
     if (!errors.length && res.manifest) {
-      ctx.r.success(`Validated manifest ${res.manifest.id} v${res.manifest.version} (sha256: ${res.sha256?.slice(0, 12)}…).`);
+      ctx.r.success(
+        `Validated manifest ${res.manifest.id} v${res.manifest.version} (sha256: ${res.sha256?.slice(0, 12)}…).`,
+      );
     } else {
       ctx.r.error(`Manifest validation failed with ${errors.length} error(s).`);
     }
@@ -532,7 +630,17 @@ export async function registryValidateDir(ctx: CliCtx, dirArg: string): Promise<
   }
 
   ctx.r.error(`No registry.json or manifest.json found inside ${toPosixRel(root, targetDir)}.`);
-  ctx.r.json({ ok: false, issues: [{ severity: "error", path: dirArg, code: "NOT_FOUND", message: "No registry.json or manifest.json found." }] });
+  ctx.r.json({
+    ok: false,
+    issues: [
+      {
+        severity: "error",
+        path: dirArg,
+        code: "NOT_FOUND",
+        message: "No registry.json or manifest.json found.",
+      },
+    ],
+  });
   return 1;
 }
 
@@ -547,7 +655,9 @@ interface LoadedRegistryPool {
 async function loadAvailableRegistriesOffline(root: string): Promise<LoadedRegistryPool> {
   const cfg = await readConfiguredRegistries(root);
   const indexes: RegistryIndex[] = [SAMPLE_REGISTRY_INDEX];
-  const sourceUrlByRegistryId = new Map<string, string>([[SAMPLE_REGISTRY_INDEX.id, "local://devblocks-examples"]]);
+  const sourceUrlByRegistryId = new Map<string, string>([
+    [SAMPLE_REGISTRY_INDEX.id, "local://devblocks-examples"],
+  ]);
   const registryNameById = new Map<string, string>([[SAMPLE_REGISTRY_INDEX.id, "community"]]);
 
   for (const r of cfg.registries) {
@@ -583,7 +693,9 @@ export async function listCommunity(ctx: CliCtx): Promise<number> {
   for (const item of items) {
     const tag = item.entry.sample ? ctx.r.c.dim(" [example]") : "";
     const status = ctx.r.c.dim(` · ${item.status}`);
-    ctx.r.info(`${ctx.r.c.bold(item.entry.id.padEnd(w))}  ${item.entry.name} ${ctx.r.c.dim(`v${item.entry.version} · ${item.entry.type} · ${item.entry.license}`)}${status}${tag}`);
+    ctx.r.info(
+      `${ctx.r.c.bold(item.entry.id.padEnd(w))}  ${item.entry.name} ${ctx.r.c.dim(`v${item.entry.version} · ${item.entry.type} · ${item.entry.license}`)}${status}${tag}`,
+    );
     ctx.r.info(`${" ".repeat(w)}  ${item.entry.description}`);
   }
   return 0;
@@ -630,7 +742,9 @@ export async function inspectArtifact(ctx: CliCtx, rawId: string): Promise<numbe
   const { artifactId } = parseArtifactSpecifier(rawId);
   const pool = await loadAvailableRegistriesOffline(root);
   const lockfile = await readLockfile(root);
-  const installed = lockfile.entries.find((e) => e.artifactId === artifactId || e.artifactId === rawId);
+  const installed = lockfile.entries.find(
+    (e) => e.artifactId === artifactId || e.artifactId === rawId,
+  );
 
   let foundIndex: RegistryIndex | undefined;
   let foundEntry: RegistryIndexEntry | undefined;
@@ -645,16 +759,35 @@ export async function inspectArtifact(ctx: CliCtx, rawId: string): Promise<numbe
 
   if (!foundEntry || !foundIndex) {
     if (installed) {
-      const local = await readInstalledCommunityManifest(root, installed.artifactId, installed.sha256);
+      const local = await readInstalledCommunityManifest(
+        root,
+        installed.artifactId,
+        installed.sha256,
+      );
       if (local.ok) {
         const compat = evaluateCompatibility(
           local.manifest.compatibility,
-          local.manifest.type === "component-preset" ? [local.manifest.renderer] : local.manifest.components.map((c) => c.renderer),
+          local.manifest.type === "component-preset"
+            ? [local.manifest.renderer]
+            : local.manifest.components.map((c) => c.renderer),
         );
-        const status = resolveArtifactStatus({ available: false, compatibility: compat, deprecated: local.manifest.deprecated, installed });
-        ctx.r.info(`${ctx.r.c.bold(local.manifest.name)} (${local.manifest.id}) v${local.manifest.version} · status: ${status}`);
+        const status = resolveArtifactStatus({
+          available: false,
+          compatibility: compat,
+          deprecated: local.manifest.deprecated,
+          installed,
+        });
+        ctx.r.info(
+          `${ctx.r.c.bold(local.manifest.name)} (${local.manifest.id}) v${local.manifest.version} · status: ${status}`,
+        );
         ctx.r.info(`Note: ${INTEGRITY_NOTE}`);
-        ctx.r.json({ ok: true, status, manifest: local.manifest, lockfile: installed, integrityNote: INTEGRITY_NOTE });
+        ctx.r.json({
+          ok: true,
+          status,
+          manifest: local.manifest,
+          lockfile: installed,
+          integrityNote: INTEGRITY_NOTE,
+        });
         return 0;
       }
     }
@@ -664,7 +797,9 @@ export async function inspectArtifact(ctx: CliCtx, rawId: string): Promise<numbe
 
   const renderers =
     foundEntry.type === "component-preset"
-      ? (foundEntry.renderer ? [foundEntry.renderer] : [])
+      ? foundEntry.renderer
+        ? [foundEntry.renderer]
+        : []
       : (foundEntry.renderers ?? []);
   const compat: CompatibilityReport = evaluateCompatibility(foundEntry.compatibility, renderers);
   const status = resolveArtifactStatus({
@@ -675,8 +810,11 @@ export async function inspectArtifact(ctx: CliCtx, rawId: string): Promise<numbe
     registryVersion: foundEntry.version,
   });
 
-  const sampleManifest = foundIndex.id === SAMPLE_REGISTRY_INDEX.id ? resolveSampleArtifact(foundEntry.id) : undefined;
-  const localManifest = installed ? await readInstalledCommunityManifest(root, installed.artifactId, installed.sha256) : null;
+  const sampleManifest =
+    foundIndex.id === SAMPLE_REGISTRY_INDEX.id ? resolveSampleArtifact(foundEntry.id) : undefined;
+  const localManifest = installed
+    ? await readInstalledCommunityManifest(root, installed.artifactId, installed.sha256)
+    : null;
   const manifest = localManifest?.ok ? localManifest.manifest : sampleManifest;
 
   if (ctx.opts.json) {
@@ -693,12 +831,18 @@ export async function inspectArtifact(ctx: CliCtx, rawId: string): Promise<numbe
     return 0;
   }
 
-  ctx.r.info(`${ctx.r.c.bold(foundEntry.name)} (${foundEntry.id}) ${ctx.r.c.dim(`v${foundEntry.version} · ${foundEntry.type}`)}`);
+  ctx.r.info(
+    `${ctx.r.c.bold(foundEntry.name)} (${foundEntry.id}) ${ctx.r.c.dim(`v${foundEntry.version} · ${foundEntry.type}`)}`,
+  );
   ctx.r.info(foundEntry.description);
-  ctx.r.info(`Status: ${status} · License: ${foundEntry.license} · Author: ${foundEntry.author.name}`);
+  ctx.r.info(
+    `Status: ${status} · License: ${foundEntry.license} · Author: ${foundEntry.author.name}`,
+  );
   ctx.r.info(`Registry: ${foundIndex.name}${foundEntry.sample ? " (local example)" : ""}`);
   ctx.r.info(`Trusted renderer(s): ${renderers.join(", ")}`);
-  ctx.r.info(`Compatibility: ${compat.compatible ? "compatible" : `incompatible (${compat.reasons.join("; ")})`}`);
+  ctx.r.info(
+    `Compatibility: ${compat.compatible ? "compatible" : `incompatible (${compat.reasons.join("; ")})`}`,
+  );
   ctx.r.info(`SHA-256: ${foundEntry.sha256}`);
   ctx.r.info(ctx.r.c.dim(INTEGRITY_NOTE));
   if (manifest?.docs.usage) ctx.r.info(`Usage: ${manifest.docs.usage}`);
@@ -726,16 +870,21 @@ async function resolveRemoteOrSampleArtifact(
   const cfg = await readConfiguredRegistries(root);
   const client = new RegistryClient();
 
-  const candidateRegistries = registryHint && registryHint !== "community"
-    ? cfg.registries.filter((r) => r.name === registryHint && r.enabled)
-    : cfg.registries.filter((r) => r.enabled);
+  const candidateRegistries =
+    registryHint && registryHint !== "community"
+      ? cfg.registries.filter((r) => r.name === registryHint && r.enabled)
+      : cfg.registries.filter((r) => r.enabled);
 
   for (const r of candidateRegistries) {
     let cached = await readCachedIndex(root, r.name);
     if (!cached || opts.refreshIndex) {
       const idxRes = await client.fetchIndex(r.url, { refresh: true, allowStaleOnError: true });
       if (idxRes.ok) {
-        cached = { url: r.url, fetchedAt: new Date(idxRes.fetchedAt).toISOString(), index: idxRes.data };
+        cached = {
+          url: r.url,
+          fetchedAt: new Date(idxRes.fetchedAt).toISOString(),
+          index: idxRes.data,
+        };
         await writeCachedIndex(root, r.name, cached);
       }
     }
@@ -743,9 +892,15 @@ async function resolveRemoteOrSampleArtifact(
     const entry = cached.index.artifacts.find((a) => a.id === artifactId || a.slug === artifactId);
     if (!entry) continue;
 
-    const mRes = await client.fetchManifest(r.url, entry, { refresh: true, allowStaleOnError: false });
+    const mRes = await client.fetchManifest(r.url, entry, {
+      refresh: true,
+      allowStaleOnError: false,
+    });
     if (!mRes.ok) {
-      return { ok: false, error: `Failed to retrieve manifest for “${entry.id}” from ${r.name}: ${mRes.error}` };
+      return {
+        ok: false,
+        error: `Failed to retrieve manifest for “${entry.id}” from ${r.name}: ${mRes.error}`,
+      };
     }
     const sha256 = sha256Hex(mRes.rawText);
     return {
@@ -778,7 +933,10 @@ async function resolveRemoteOrSampleArtifact(
     }
   }
 
-  return { ok: false, error: `Community artifact “${rawArg}” was not found in configured registries or local examples.` };
+  return {
+    ok: false,
+    error: `Community artifact “${rawArg}” was not found in configured registries or local examples.`,
+  };
 }
 
 export async function addCommunityArtifact(
@@ -786,7 +944,16 @@ export async function addCommunityArtifact(
   root: string,
   config: DevBlocksProjectConfig,
   rawArg: string,
-): Promise<{ ok: true; added?: string; replaced?: string; skipped?: string; manifest: CommunityArtifactManifest } | { ok: false }> {
+): Promise<
+  | {
+      ok: true;
+      added?: string;
+      replaced?: string;
+      skipped?: string;
+      manifest: CommunityArtifactManifest;
+    }
+  | { ok: false }
+> {
   const resolved = await resolveRemoteOrSampleArtifact(root, rawArg);
   if (!resolved.ok) {
     ctx.r.error(resolved.error);
@@ -795,10 +962,14 @@ export async function addCommunityArtifact(
 
   const { manifest, rawText, sha256, registrySource, registryId } = resolved;
   const renderers =
-    manifest.type === "component-preset" ? [manifest.renderer] : manifest.components.map((c) => c.renderer);
+    manifest.type === "component-preset"
+      ? [manifest.renderer]
+      : manifest.components.map((c) => c.renderer);
   const compat = evaluateCompatibility(manifest.compatibility, renderers);
   if (!compat.compatible) {
-    ctx.r.error(`Artifact “${manifest.id}” v${manifest.version} is incompatible: ${compat.reasons.join(" ")}`);
+    ctx.r.error(
+      `Artifact “${manifest.id}” v${manifest.version} is incompatible: ${compat.reasons.join(" ")}`,
+    );
     return { ok: false };
   }
 
@@ -808,7 +979,9 @@ export async function addCommunityArtifact(
 
   const existingCfgIdx = config.components.findIndex((c) => c.id === manifest.id);
   if (existingCfgIdx >= 0 && !ctx.opts.overwrite) {
-    ctx.r.warn(`${manifest.id} is already installed; skipped (pass --overwrite to reset its settings).`);
+    ctx.r.warn(
+      `${manifest.id} is already installed; skipped (pass --overwrite to reset its settings).`,
+    );
     return { ok: true, skipped: manifest.id, manifest };
   }
 
@@ -911,7 +1084,9 @@ export async function updateCommunityArtifact(
   const blocked: { id: string; reason: string }[] = [];
 
   for (const current of targets) {
-    const resolved = await resolveRemoteOrSampleArtifact(root, current.artifactId, { refreshIndex: !!opts.refresh });
+    const resolved = await resolveRemoteOrSampleArtifact(root, current.artifactId, {
+      refreshIndex: !!opts.refresh,
+    });
     if (!resolved.ok) {
       blocked.push({ id: current.artifactId, reason: resolved.error });
       ctx.r.warn(`${current.artifactId}: ${resolved.error}`);
@@ -920,7 +1095,9 @@ export async function updateCommunityArtifact(
 
     const candidate = resolved.manifest;
     const renderers =
-      candidate.type === "component-preset" ? [candidate.renderer] : candidate.components.map((c) => c.renderer);
+      candidate.type === "component-preset"
+        ? [candidate.renderer]
+        : candidate.components.map((c) => c.renderer);
     const compat = evaluateCompatibility(candidate.compatibility, renderers);
     if (!compat.compatible) {
       const reason = `Candidate v${candidate.version} is incompatible: ${compat.reasons.join(" ")}`;
@@ -955,7 +1132,11 @@ export async function updateCommunityArtifact(
     }
 
     if (!ctx.opts.dryRun) {
-      const manifestTarget = await resolveInside(root, current.localManifestPath, "community manifest");
+      const manifestTarget = await resolveInside(
+        root,
+        current.localManifestPath,
+        "community manifest",
+      );
       await writeText(manifestTarget, resolved.rawText, MAX_MANIFEST_BYTES);
       const lockIdx = lockfile.entries.findIndex((e) => e.artifactId === current.artifactId);
       if (lockIdx >= 0) {
@@ -972,7 +1153,9 @@ export async function updateCommunityArtifact(
     }
 
     updated.push({ id: current.artifactId, from: current.version, to: candidate.version });
-    ctx.r.success(`${ctx.opts.dryRun ? "Would update" : "Updated"} ${current.artifactId}: v${current.version} → v${candidate.version}`);
+    ctx.r.success(
+      `${ctx.opts.dryRun ? "Would update" : "Updated"} ${current.artifactId}: v${current.version} → v${candidate.version}`,
+    );
   }
 
   if (!ctx.opts.dryRun && updated.length > 0) {
@@ -984,7 +1167,11 @@ export async function updateCommunityArtifact(
   return blocked.length > 0 && updated.length === 0 ? 1 : 0;
 }
 
-export async function removeCommunityArtifactsFromLockfile(root: string, removedIds: string[], dryRun: boolean): Promise<void> {
+export async function removeCommunityArtifactsFromLockfile(
+  root: string,
+  removedIds: string[],
+  dryRun: boolean,
+): Promise<void> {
   const lockfile = await readLockfile(root);
   const toRemove = lockfile.entries.filter((e) => removedIds.includes(e.artifactId));
   if (!toRemove.length || dryRun) return;

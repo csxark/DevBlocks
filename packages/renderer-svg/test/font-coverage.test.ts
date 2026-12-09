@@ -3,23 +3,46 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it } from "vitest";
 import { emptyProfile, getTheme } from "@devblocks/core";
-import { analyzeCoverage, BUNDLED_FONT_FILES, clearSvgCache, CYRILLIC_PACK, GREEK_PACK, LATIN_PACK, registerFontPack, renderToSvg, setEmojiProvider, unregisterFontPack, type FontPack } from "@devblocks/renderer-svg";
+import {
+  analyzeCoverage,
+  BUNDLED_FONT_FILES,
+  clearSvgCache,
+  CYRILLIC_PACK,
+  GREEK_PACK,
+  LATIN_PACK,
+  registerFontPack,
+  renderToSvg,
+  setEmojiProvider,
+  unregisterFontPack,
+  type FontPack,
+} from "@devblocks/renderer-svg";
 import { useNodeAssets } from "@devblocks/renderer-svg/node";
 import { woffCodepoints } from "./cmap";
 
 const req = createRequire(import.meta.url);
-const covered = (p: FontPack) => p.ranges.flatMap((r) => (typeof r === "number" ? [r] : Array.from({ length: r[1] - r[0] + 1 }, (_, i) => r[0] + i)));
+const covered = (p: FontPack) =>
+  p.ranges.flatMap((r) =>
+    typeof r === "number" ? [r] : Array.from({ length: r[1] - r[0] + 1 }, (_, i) => r[0] + i),
+  );
 
-afterEach(() => { unregisterFontPack("cyrillic"); unregisterFontPack("greek"); setEmojiProvider(null); clearSvgCache(); });
+afterEach(() => {
+  unregisterFontPack("cyrillic");
+  unregisterFontPack("greek");
+  setEmojiProvider(null);
+  clearSvgCache();
+});
 
 describe("font packs", () => {
-  it.each([LATIN_PACK, CYRILLIC_PACK, GREEK_PACK])("$id ranges match real glyphs in every file", (pack) => {
-    for (const f of pack.files) {
-      const cps = woffCodepoints(readFileSync(req.resolve(`${f.pkg}/files/${f.file}`)));
-      const missing = covered(pack).filter((c) => c !== 0 && !cps.has(c));
-      expect(missing, f.file).toEqual([]);
-    }
-  });
+  it.each([LATIN_PACK, CYRILLIC_PACK, GREEK_PACK])(
+    "$id ranges match real glyphs in every file",
+    (pack) => {
+      for (const f of pack.files) {
+        const cps = woffCodepoints(readFileSync(req.resolve(`${f.pkg}/files/${f.file}`)));
+        const missing = covered(pack).filter((c) => c !== 0 && !cps.has(c));
+        expect(missing, f.file).toEqual([]);
+      }
+    },
+  );
 
   it("bundles only small packs by default", () => {
     expect(BUNDLED_FONT_FILES.every((f) => f.file.endsWith(".woff"))).toBe(true);
@@ -27,7 +50,8 @@ describe("font packs", () => {
   });
 
   it("selects optional packs only when text needs them", () => {
-    registerFontPack(CYRILLIC_PACK); registerFontPack(GREEK_PACK);
+    registerFontPack(CYRILLIC_PACK);
+    registerFontPack(GREEK_PACK);
     expect(analyzeCoverage("Hello").packs).toEqual(["latin"]);
     expect(analyzeCoverage("Привет Ωμέγα").packs).toEqual(["latin", "cyrillic", "greek"]);
     expect(analyzeCoverage("你好").missing).toEqual(["你", "好"]);
@@ -35,11 +59,21 @@ describe("font packs", () => {
 
   it("renders Cyrillic glyphs with the pack and reports them missing without it", async () => {
     useNodeAssets();
-    const without = await renderToSvg("profile-hero", { name: "Иван" }, emptyProfile, getTheme("nord"));
+    const without = await renderToSvg(
+      "profile-hero",
+      { name: "Иван" },
+      emptyProfile,
+      getTheme("nord"),
+    );
     expect(without.fonts.missing).toContain("И");
     registerFontPack(CYRILLIC_PACK);
     clearSvgCache();
-    const withPack = await renderToSvg("profile-hero", { name: "Иван" }, emptyProfile, getTheme("nord"));
+    const withPack = await renderToSvg(
+      "profile-hero",
+      { name: "Иван" },
+      emptyProfile,
+      getTheme("nord"),
+    );
     expect(withPack.fonts.packs).toContain("cyrillic");
     expect(withPack.fonts.missing).toEqual([]);
     expect(withPack.svg).not.toBe(without.svg);
@@ -55,7 +89,8 @@ describe("font packs", () => {
 
   it("uses only a local emoji provider, and only raster data URLs", async () => {
     useNodeAssets();
-    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const png =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
     setEmojiProvider(() => png);
     const r = await renderToSvg("profile-hero", { name: "Ada 🚀" }, emptyProfile, getTheme("nord"));
     expect(r.fonts.emoji).toEqual(["🚀"]);

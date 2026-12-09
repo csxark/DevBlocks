@@ -1,18 +1,41 @@
 import { DevBlock } from "./blocks.tsx";
 import type {
-  ContributionTimelineProps, DeveloperStatsProps, MaintainerCardProps, ProfileHeroProps, ProjectShowcaseProps,
-  SkillMatrixProps, TechnologyStackProps, TerminalIntroductionProps,
+  ContributionTimelineProps,
+  DeveloperStatsProps,
+  MaintainerCardProps,
+  ProfileHeroProps,
+  ProjectShowcaseProps,
+  SkillMatrixProps,
+  TechnologyStackProps,
+  TerminalIntroductionProps,
 } from "./props.ts";
 
-type Base = { theme?: unknown; profile?: unknown; className?: string; style?: unknown; id?: string; "aria-label"?: string };
+type Base = {
+  theme?: unknown;
+  profile?: unknown;
+  className?: string;
+  style?: unknown;
+  id?: string;
+  "aria-label"?: string;
+};
 
 function make<P extends Base>(slug: string, displayName: string) {
   function Component(props: P) {
-    const { theme, profile, className, style, id, "aria-label": ariaLabel, ...rest } = props as P & Record<string, unknown>;
+    const {
+      theme,
+      profile,
+      className,
+      style,
+      id,
+      "aria-label": ariaLabel,
+      ...rest
+    } = props as P & Record<string, unknown>;
     return (
       <DevBlock
         slug={slug}
-        config={Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as never}
+        config={
+          Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as never
+        }
         {...(theme !== undefined ? { theme: theme as never } : {})}
         {...(profile !== undefined ? { profile: profile as never } : {})}
         {...(className !== undefined ? { className } : {})}
@@ -35,9 +58,15 @@ export const SkillMatrix = make<SkillMatrixProps>("skill-matrix", "SkillMatrix")
 /** One project with description, status, tags and repository link. */
 export const ProjectShowcase = make<ProjectShowcaseProps>("project-showcase", "ProjectShowcase");
 /** Contribution heatmap (uses a matching imported calendar or a labelled sample fallback). */
-export const ContributionTimeline = make<ContributionTimelineProps>("contribution-timeline", "ContributionTimeline");
+export const ContributionTimeline = make<ContributionTimelineProps>(
+  "contribution-timeline",
+  "ContributionTimeline",
+);
 /** A terminal window introducing you. */
-export const TerminalIntroduction = make<TerminalIntroductionProps>("terminal-intro", "TerminalIntroduction");
+export const TerminalIntroduction = make<TerminalIntroductionProps>(
+  "terminal-intro",
+  "TerminalIntroduction",
+);
 /** Open-source maintainer card with optional sponsor link. */
 export const MaintainerCard = make<MaintainerCardProps>("maintainer-card", "MaintainerCard");
 /** Technologies grouped into frontend, backend and tooling. */

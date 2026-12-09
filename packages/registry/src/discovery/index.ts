@@ -1,5 +1,15 @@
-import { evaluateCompatibility, resolveArtifactStatus, DEFAULT_COMPATIBILITY_ENV, type CompatibilityEnvironment } from "../compatibility/index.ts";
-import type { ArtifactStatus, LockfileEntry, RegistryIndex, RegistryIndexEntry } from "../types/index.ts";
+import {
+  evaluateCompatibility,
+  resolveArtifactStatus,
+  DEFAULT_COMPATIBILITY_ENV,
+  type CompatibilityEnvironment,
+} from "../compatibility/index.ts";
+import type {
+  ArtifactStatus,
+  LockfileEntry,
+  RegistryIndex,
+  RegistryIndexEntry,
+} from "../types/index.ts";
 
 export interface DiscoveredArtifact {
   entry: RegistryIndexEntry;
@@ -38,7 +48,12 @@ export function indexToDiscoveredArtifacts(
   const out: DiscoveredArtifact[] = [];
   for (const idx of indexes) {
     for (const entry of idx.artifacts) {
-      const renderers = entry.type === "component-preset" ? (entry.renderer ? [entry.renderer] : []) : (entry.renderers ?? []);
+      const renderers =
+        entry.type === "component-preset"
+          ? entry.renderer
+            ? [entry.renderer]
+            : []
+          : (entry.renderers ?? []);
       const compat = evaluateCompatibility(entry.compatibility, renderers, env);
       const installed = installedByArtifactId.get(entry.id);
       const status = resolveArtifactStatus({
@@ -79,7 +94,8 @@ export function filterDiscoveredArtifacts(
     if (type !== "all" && e.type !== type) return false;
     if (status !== "all" && item.status !== status) return false;
     if (registryId !== "all" && item.registryId !== registryId) return false;
-    if (theme !== "all" && e.supportedThemes !== "all" && !e.supportedThemes.includes(theme)) return false;
+    if (theme !== "all" && e.supportedThemes !== "all" && !e.supportedThemes.includes(theme))
+      return false;
     if (!q) return true;
     const hay = [
       e.id,
@@ -100,7 +116,8 @@ export function filterDiscoveredArtifacts(
 
   const sorted = [...filtered];
   if (sort === "id") sorted.sort((a, b) => a.entry.id.localeCompare(b.entry.id));
-  else if (sort === "version") sorted.sort((a, b) => b.entry.version.localeCompare(a.entry.version));
+  else if (sort === "version")
+    sorted.sort((a, b) => b.entry.version.localeCompare(a.entry.version));
   else sorted.sort((a, b) => a.entry.name.localeCompare(b.entry.name));
 
   const pageSize = Math.max(1, Math.min(100, opts.pageSize ?? 24));

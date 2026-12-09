@@ -53,6 +53,15 @@
   ],
   "license": "MIT",
   "author": "DevBlocks contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/csxark/DevBlocks.git",
+    "directory": "packages/renderer-svg"
+  },
+  "homepage": "https://github.com/csxark/DevBlocks/tree/main/packages/renderer-svg#readme",
+  "bugs": {
+    "url": "https://github.com/csxark/DevBlocks/issues"
+  },
   "engines": {
     "node": ">=20.11"
   },

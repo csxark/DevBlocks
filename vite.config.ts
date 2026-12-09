@@ -1,22 +1,103 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
-// the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
-// hosting already compresses at the edge.
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import path from "node:path";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
 import { workspaceAliases } from "./scripts/workspace-aliases";
+import { handleGithubContributionRequest } from "./src/server/github-contributions";
+
+async function readNodeRequestBody(req: IncomingMessage): Promise<Uint8Array | undefined> {
+  if (req.method === "GET" || req.method === "HEAD") return undefined;
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+  }
+  return chunks.length ? new Uint8Array(Buffer.concat(chunks)) : undefined;
+}
+
+async function toWebRequest(req: IncomingMessage): Promise<Request> {
+  const host = req.headers.host ?? "localhost:8080";
+  const url = new URL(req.url ?? "/", `http://${host}`);
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (value === undefined) continue;
+    if (Array.isArray(value)) {
+      for (const item of value) headers.append(key, item);
+    } else {
+      headers.set(key, value);
+    }
+  }
+  const body = await readNodeRequestBody(req);
+  const init: RequestInit = {
+    method: req.method ?? "GET",
+    headers,
+    ...(body ? { body: body as BodyInit } : {}),
+  };
+  return new Request(url.toString(), init);
+}
+
+async function writeWebResponse(res: ServerResponse, response: Response) {
+  res.statusCode = response.status;
+  response.headers.forEach((value, key) => {
+    res.setHeader(key, value);
+  });
+  const payload = Buffer.from(await response.arrayBuffer());
+  res.end(payload);
+}
+
+/** Handles `/api/github/*` requests identically during local Vite dev and preview. */
+function devGithubApiPlugin(): Plugin {
+  const middleware = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    if (!req.url?.startsWith("/api/github/")) {
+      next();
+      return;
+    }
+    try {
+      const request = await toWebRequest(req);
+      const response = await handleGithubContributionRequest(request, process.env);
+      if (!response) {
+        next();
+        return;
+      }
+      await writeWebResponse(res, response);
+    } catch (error) {
+      console.error(error);
+      res.statusCode = 500;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ error: "Internal server error" }));
+    }
+  };
+  return {
+    name: "devblocks-github-api",
+    configureServer(server) {
+      server.middlewares.use(middleware);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(middleware);
+    },
+  };
+}
 
 export default defineConfig({
-  // ES-module workers so the SVG render worker can bundle Satori and its imports.
-  // Workspace aliases also apply inside the worker bundle.
-  vite: { worker: { format: "es" }, resolve: { alias: workspaceAliases } },
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
+  plugins: [react(), tailwindcss(), devGithubApiPlugin()],
+  server: {
+    port: 8080,
+    host: "::",
+  },
+  preview: {
+    port: 8080,
+  },
+  build: {
+    outDir: "dist/client",
+  },
+  worker: {
+    format: "es",
+  },
+  resolve: {
+    tsconfigPaths: true,
+    alias: [
+      ...workspaceAliases,
+      { find: /^@\//, replacement: path.resolve(import.meta.dirname, "./src") + "/" },
+    ],
   },
 });

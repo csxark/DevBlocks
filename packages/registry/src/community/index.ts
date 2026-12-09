@@ -1,5 +1,9 @@
 import type { CommunityArtifactManifest, RegistryIndexEntry } from "../types/index.ts";
-import { SAMPLE_COMMUNITY_MANIFESTS, SAMPLE_REGISTRY_INDEX, serializeManifestCanonical } from "./examples.ts";
+import {
+  SAMPLE_COMMUNITY_MANIFESTS,
+  SAMPLE_REGISTRY_INDEX,
+  serializeManifestCanonical,
+} from "./examples.ts";
 import { sha256Hex } from "../validation/index.ts";
 
 export {

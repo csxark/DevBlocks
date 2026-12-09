@@ -4,7 +4,11 @@ import type { FontCoverage } from "../engine/font-manager.ts";
 import type { SvgTheme } from "../engine/theme-adapter.ts";
 
 /** Input every SVG component receives. `config` is resolved and sanitised. */
-export interface SvgRenderInput { config: ComponentConfiguration; theme: SvgTheme; profile?: DeveloperProfile }
+export interface SvgRenderInput {
+  config: ComponentConfiguration;
+  theme: SvgTheme;
+  profile?: DeveloperProfile;
+}
 
 /**
  * A trusted, registered SVG renderer for one registry component. It returns static Satori-compatible
@@ -28,7 +32,13 @@ export interface SvgRenderResult {
   height: number;
   viewBox: string;
   theme: string;
-  metadata: { engine: "satori"; rendererVersion: string; componentVersion: string; hash: string; alt: string };
+  metadata: {
+    engine: "satori";
+    rendererVersion: string;
+    componentVersion: string;
+    hash: string;
+    alt: string;
+  };
   /** Font packs used, emoji drawn by the provider, and characters no pack could draw (left out of the SVG). */
   fonts: FontCoverage;
   validation: { valid: boolean; svgErrors: string[]; issues: ValidationIssue[] };

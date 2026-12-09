@@ -1,0 +1,52 @@
+name: Feature request
+description: Propose a new capability or workflow improvement for DevBlocks.
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What developer problem or gap does this feature address?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the desired API, CLI command, UI interaction, or behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Expected impact
+      description: Who benefits from this change and how does it improve the DevBlocks workflow?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any existing workarounds, declarative presets, or alternative approaches considered.
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Estimated scope
+      options:
+        - Single package / localized enhancement
+        - Cross-package API or CLI addition
+        - Web application & playground UI
+        - GitHub / provider adapter
+        - Community registry specification
+    validations:
+      required: true
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Willingness to contribute
+      options:
+        - Yes, I would like to implement this via pull request after design alignment.
+        - I can help test and review an implementation.
+        - Proposal only at this stage.
+    validations:
+      required: true

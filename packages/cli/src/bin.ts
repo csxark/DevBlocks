@@ -7,11 +7,21 @@ const interactive = !!process.stdin.isTTY && !!process.stdout.isTTY && !process.
 const prompt: Prompter = {
   async text(q, fallback) {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
-    try { const a = await rl.question(`? ${q}${fallback ? ` (${fallback})` : ""}: `); return a.trim() || fallback; } finally { rl.close(); }
+    try {
+      const a = await rl.question(`? ${q}${fallback ? ` (${fallback})` : ""}: `);
+      return a.trim() || fallback;
+    } finally {
+      rl.close();
+    }
   },
   async confirm(q, fallback) {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
-    try { const a = (await rl.question(`? ${q} ${fallback ? "(Y/n)" : "(y/N)"} `)).trim().toLowerCase(); return a ? a.startsWith("y") : fallback; } finally { rl.close(); }
+    try {
+      const a = (await rl.question(`? ${q} ${fallback ? "(Y/n)" : "(y/N)"} `)).trim().toLowerCase();
+      return a ? a.startsWith("y") : fallback;
+    } finally {
+      rl.close();
+    }
   },
 };
 
@@ -23,4 +33,12 @@ const io: Io = {
   ...(interactive ? { prompt } : {}),
 };
 
-runCli(process.argv.slice(2), io).then((code) => { process.exitCode = code; }, (e) => { process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`); process.exitCode = 1; });
+runCli(process.argv.slice(2), io).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (e) => {
+    process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+    process.exitCode = 1;
+  },
+);

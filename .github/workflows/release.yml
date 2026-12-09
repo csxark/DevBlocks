@@ -3,42 +3,62 @@
 # publisher for this repository + workflow on npmjs.com, (3) create the "npm-release" environment with
 # required reviewers, (4) set repository variable RELEASE_ENABLED=true, (5) remove "private": true.
 name: Release (manual)
+
 on:
   workflow_dispatch:
     inputs:
       confirm:
         description: Type "publish" to publish the packed tarballs to npm
         required: true
+
 permissions:
   contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
-      - run: bun install --frozen-lockfile
-      - run: bunx vitest run --maxWorkers=2
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+
+      - run: npm ci
+      - run: npx vitest run --maxWorkers=2
       - run: node scripts/pack-check.mjs
+
   publish:
     needs: verify
     if: ${{ inputs.confirm == 'publish' && vars.RELEASE_ENABLED == 'true' }}
     runs-on: ubuntu-latest
-    environment: npm-release   # required reviewers approve here
+    environment: npm-release
     permissions:
       contents: read
-      id-token: write          # OIDC for npm trusted publishing; no NPM_TOKEN secret
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+
       - run: npm install -g npm@latest
-      - run: bun install --frozen-lockfile
-      - run: bun run build:packages && bun run build:cli
+      - run: npm ci
+      - run: npm run build:packages && npm run build:cli
       - run: |
-          for p in core registry renderer-svg react cli; do
+          for p in core github registry renderer-svg react cli; do
             (cd packages/$p && npm publish --provenance --access public)
           done

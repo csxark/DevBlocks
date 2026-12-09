@@ -17,16 +17,33 @@ jobs:
   validate-registry:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun run build:packages
-      - run: bun run build:cli
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build packages & standalone CLI
+        run: |
+          npm run build:packages
+          npm run build:cli
+
       - name: Validate example registry bundle
         run: node packages/cli/dist/devblocks.mjs registry validate ./examples/community-registry
+
       - name: Validate starter preset template
         run: node packages/cli/dist/devblocks.mjs registry validate ./examples/community-registry/starter-preset
+
       - name: Validate starter composition template
         run: node packages/cli/dist/devblocks.mjs registry validate ./examples/community-registry/starter-composition
-      - name: Run registry & security unit tests
-        run: bunx vitest run packages/registry packages/core/test/boundaries.test.ts
+
+      - name: Run registry & boundary security tests
+        run: npx vitest run packages/registry packages/core/test/boundaries.test.ts

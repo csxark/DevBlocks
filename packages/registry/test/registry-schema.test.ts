@@ -25,7 +25,12 @@ const baseIndex = () => structuredClone(SAMPLE_REGISTRY_INDEX);
 
 describe("registry schema & compatibility", () => {
   it("computes FIPS 180-4 SHA-256 identical to node:crypto", () => {
-    for (const input of ["", "hello world", serializeManifestCanonical(SAMPLE_PRESETS[0]!), "unicode-тест-🚀"]) {
+    for (const input of [
+      "",
+      "hello world",
+      serializeManifestCanonical(SAMPLE_PRESETS[0]!),
+      "unicode-тест-🚀",
+    ]) {
       const expected = createHash("sha256").update(input, "utf8").digest("hex");
       expect(sha256Hex(input)).toBe(expected);
     }
@@ -115,7 +120,12 @@ describe("registry schema & compatibility", () => {
 
   it("detects compatibility failures and distinguishes all 6 artifact statuses", () => {
     const compatFail = evaluateCompatibility(
-      { schemaVersion: "1.0.0", minCoreVersion: "9.0.0", rendererVersion: "0.1.0", registryVersion: "0.1.0" },
+      {
+        schemaVersion: "1.0.0",
+        minCoreVersion: "9.0.0",
+        rendererVersion: "0.1.0",
+        registryVersion: "0.1.0",
+      },
       ["profile-hero"],
       DEFAULT_COMPATIBILITY_ENV,
     );
@@ -123,14 +133,23 @@ describe("registry schema & compatibility", () => {
     expect(compatFail.breakingChange).toBe(true);
 
     const compatOk = evaluateCompatibility(
-      { schemaVersion: "1.0.0", minCoreVersion: "0.1.0", rendererVersion: "0.1.0", registryVersion: "0.1.0" },
+      {
+        schemaVersion: "1.0.0",
+        minCoreVersion: "0.1.0",
+        rendererVersion: "0.1.0",
+        registryVersion: "0.1.0",
+      },
       ["profile-hero"],
       DEFAULT_COMPATIBILITY_ENV,
     );
     expect(compatOk.compatible).toBe(true);
 
-    expect(resolveArtifactStatus({ available: false, compatibility: compatOk })).toBe("unavailable");
-    expect(resolveArtifactStatus({ available: true, compatibility: compatFail })).toBe("incompatible");
+    expect(resolveArtifactStatus({ available: false, compatibility: compatOk })).toBe(
+      "unavailable",
+    );
+    expect(resolveArtifactStatus({ available: true, compatibility: compatFail })).toBe(
+      "incompatible",
+    );
     expect(
       resolveArtifactStatus({
         available: true,
@@ -181,9 +200,15 @@ describe("registry schema & compatibility", () => {
 
   it("supports discovery search, filtering, and pagination", () => {
     const items = indexToDiscoveredArtifacts([SAMPLE_REGISTRY_INDEX]);
-    expect(filterDiscoveredArtifacts(items, { q: "neon" }).items.map((i) => i.entry.id)).toEqual(["community.neon-profile"]);
-    expect(filterDiscoveredArtifacts(items, { type: "composition" }).total).toBe(SAMPLE_COMPOSITIONS.length);
-    expect(filterDiscoveredArtifacts(items, { theme: "cyberpunk" }).total).toBeGreaterThanOrEqual(3);
+    expect(filterDiscoveredArtifacts(items, { q: "neon" }).items.map((i) => i.entry.id)).toEqual([
+      "community.neon-profile",
+    ]);
+    expect(filterDiscoveredArtifacts(items, { type: "composition" }).total).toBe(
+      SAMPLE_COMPOSITIONS.length,
+    );
+    expect(filterDiscoveredArtifacts(items, { theme: "cyberpunk" }).total).toBeGreaterThanOrEqual(
+      3,
+    );
     const paged = filterDiscoveredArtifacts(items, { page: 2, pageSize: 2 });
     expect(paged.items).toHaveLength(2);
     expect(paged.totalPages).toBe(3);

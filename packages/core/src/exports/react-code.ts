@@ -1,6 +1,15 @@
-import type { ComponentConfiguration, PropValue, RegistryComponent, ThemeDefinition } from "../types.ts";
+import type {
+  ComponentConfiguration,
+  PropValue,
+  RegistryComponent,
+  ThemeDefinition,
+} from "../types.ts";
 
-export const pascal = (slug: string) => slug.split("-").map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("");
+export const pascal = (slug: string) =>
+  slug
+    .split("-")
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join("");
 
 export function propToJsx(key: string, v: PropValue): string {
   if (typeof v === "string") return `${key}=${JSON.stringify(v)}`;
@@ -10,9 +19,15 @@ export function propToJsx(key: string, v: PropValue): string {
 }
 
 /** React usage example for @devblocks/react (a local workspace package; not on npm yet). */
-export function renderReact(component: RegistryComponent, config: ComponentConfiguration, theme: ThemeDefinition): string {
+export function renderReact(
+  component: RegistryComponent,
+  config: ComponentConfiguration,
+  theme: ThemeDefinition,
+): string {
   const name = pascal(component.meta.slug);
-  const props = Object.entries(config).filter(([, v]) => v !== "").map(([k, v]) => `      ${propToJsx(k, v)}`);
+  const props = Object.entries(config)
+    .filter(([, v]) => v !== "")
+    .map(([k, v]) => `      ${propToJsx(k, v)}`);
   return [
     `// @devblocks/react is a local workspace package and is not published to npm yet.`,
     `import { ${name} } from "@devblocks/react";`,
@@ -27,4 +42,3 @@ export function renderReact(component: RegistryComponent, config: ComponentConfi
     `}`,
   ].join("\n");
 }
-

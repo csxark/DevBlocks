@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * Real-Chromium end-to-end and screenshot tests. Baselines live in e2e/__screenshots__ and are only
- * updated deliberately with `bun run test:e2e --update-snapshots` followed by a visual review
+ * updated deliberately with `npm run test:e2e -- --update-snapshots` followed by a visual review
  * (docs/BROWSER_TESTING.md). CI must use the same Playwright version, Chromium build and Linux image.
  */
 export default defineConfig({
@@ -15,7 +15,12 @@ export default defineConfig({
   timeout: 60_000,
   expect: {
     timeout: 20_000,
-    toHaveScreenshot: { maxDiffPixelRatio: 0.01, threshold: 0.2, animations: "disabled", caret: "hide" },
+    toHaveScreenshot: {
+      maxDiffPixelRatio: 0.01,
+      threshold: 0.2,
+      animations: "disabled",
+      caret: "hide",
+    },
   },
   use: {
     baseURL: process.env["E2E_BASE_URL"] ?? "http://localhost:8080",
@@ -25,5 +30,12 @@ export default defineConfig({
     reducedMotion: "reduce",
     trace: "retain-on-failure",
   },
-  webServer: process.env["E2E_BASE_URL"] ? undefined : { command: "bun run dev", url: "http://localhost:8080", reuseExistingServer: true, timeout: 120_000 },
+  webServer: process.env["E2E_BASE_URL"]
+    ? undefined
+    : {
+        command: "npm run dev",
+        url: "http://localhost:8080",
+        reuseExistingServer: true,
+        timeout: 120_000,
+      },
 });

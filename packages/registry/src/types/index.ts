@@ -9,12 +9,7 @@ export type ArtifactTrustTier =
   | "deprecated-or-incompatible";
 
 export type ArtifactStatus =
-  | "available"
-  | "installed"
-  | "update-available"
-  | "deprecated"
-  | "incompatible"
-  | "unavailable";
+  "available" | "installed" | "update-available" | "deprecated" | "incompatible" | "unavailable";
 
 export interface RegistryOwner {
   name: string;
@@ -153,10 +148,12 @@ export interface CompositionManifest extends BaseCommunityManifest {
   type: "composition";
   /** Ordered sequence of trusted built-in components. */
   components: CompositionItemSpec[];
-  layout?: {
-    direction: "vertical";
-    gap?: number | undefined;
-  } | undefined;
+  layout?:
+    | {
+        direction: "vertical";
+        gap?: number | undefined;
+      }
+    | undefined;
 }
 
 export type CommunityArtifactManifest = ComponentPresetManifest | CompositionManifest;

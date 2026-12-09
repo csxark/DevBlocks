@@ -9,7 +9,15 @@ import { buildExport, zipBundle } from "@/export/composition";
 import { renderReact } from "@devblocks/core";
 import { resolveConfig } from "@devblocks/core";
 import {
-  clearSvgCache, InvalidConfigurationError, RenderError, renderToSvg, resolveImage, svgCacheSize, svgRenderers, UnknownComponentError, validateSvg,
+  clearSvgCache,
+  InvalidConfigurationError,
+  RenderError,
+  renderToSvg,
+  resolveImage,
+  svgCacheSize,
+  svgRenderers,
+  UnknownComponentError,
+  validateSvg,
 } from "@devblocks/renderer-svg";
 import type { ComponentConfiguration, DeveloperProfile, PlaygroundBlock } from "@devblocks/core";
 
@@ -18,7 +26,14 @@ const profile: DeveloperProfile = {
   tagline: "Building developer tools",
   bio: "Open-source maintainer.",
   skills: ["TypeScript", "React", "Rust", "Go"],
-  projects: [{ name: "devblocks", description: "Profile blocks for READMEs", url: "https://github.com/csxark/devblocks", tags: ["TypeScript", "Satori"] }],
+  projects: [
+    {
+      name: "devblocks",
+      description: "Profile blocks for READMEs",
+      url: "https://github.com/csxark/devblocks",
+      tags: ["TypeScript", "Satori"],
+    },
+  ],
   contributions: [{ project: "vite", description: "docs fixes", url: "" }],
 };
 const theme = getTheme("github-dark");
@@ -37,19 +52,35 @@ function expectValidSvg(svg: string) {
 
 const LONG = "A very long description that keeps going ".repeat(30);
 const longValues = (c: (typeof registry)[number]): ComponentConfiguration =>
-  Object.fromEntries(c.properties.filter((p) => ["text", "textarea"].includes(p.type)).map((p) => [p.key, LONG]));
+  Object.fromEntries(
+    c.properties.filter((p) => ["text", "textarea"].includes(p.type)).map((p) => [p.key, LONG]),
+  );
 const unicodeValues = (c: (typeof registry)[number]): ComponentConfiguration =>
-  Object.fromEntries(c.properties.filter((p) => ["text", "textarea"].includes(p.type)).map((p) => [p.key, "José Müller — Ünïcødé ✓ 日本語 🚀"]));
+  Object.fromEntries(
+    c.properties
+      .filter((p) => ["text", "textarea"].includes(p.type))
+      .map((p) => [p.key, "José Müller — Ünïcødé ✓ 日本語 🚀"]),
+  );
 const emptyValues = (c: (typeof registry)[number]): ComponentConfiguration =>
-  Object.fromEntries(c.properties.filter((p) => p.type === "list" || p.type === "text" || p.type === "textarea" || p.type === "url").map((p) => [p.key, p.type === "list" ? [] : ""]));
+  Object.fromEntries(
+    c.properties
+      .filter(
+        (p) => p.type === "list" || p.type === "text" || p.type === "textarea" || p.type === "url",
+      )
+      .map((p) => [p.key, p.type === "list" ? [] : ""]),
+  );
 
 describe("renderer registry", () => {
   it("has a Satori renderer for every registry component and nothing else", () => {
     expect([...svgRenderers.keys()].sort()).toEqual(registry.map((c) => c.meta.id).sort());
   });
   it("unknown component ids throw a typed error", async () => {
-    await expect(renderToSvg("devblocks/nope", {}, profile, theme)).rejects.toBeInstanceOf(UnknownComponentError);
-    await expect(renderToSvg("devblocks/nope", {}, profile, theme)).rejects.toMatchObject({ code: "UNKNOWN_COMPONENT" });
+    await expect(renderToSvg("devblocks/nope", {}, profile, theme)).rejects.toBeInstanceOf(
+      UnknownComponentError,
+    );
+    await expect(renderToSvg("devblocks/nope", {}, profile, theme)).rejects.toMatchObject({
+      code: "UNKNOWN_COMPONENT",
+    });
   });
 });
 
@@ -66,16 +97,30 @@ describe.each(registry.map((c) => [c.meta.slug, c] as const))("%s", (_slug, c) =
   });
   it("custom properties change the output", async () => {
     const a = await renderToSvg(c.meta.id, {}, profile, theme);
-    const b = await renderToSvg(c.meta.id, { ...c.examples[0]?.props }, { ...profile, displayName: "Someone Else", username: "someone", skills: ["Python"] }, theme);
+    const b = await renderToSvg(
+      c.meta.id,
+      { ...c.examples[0]?.props },
+      { ...profile, displayName: "Someone Else", username: "someone", skills: ["Python"] },
+      theme,
+    );
     expect(b.svg).not.toBe(a.svg);
   });
   it("renders with all eight themes, each visually different", async () => {
     const out = await Promise.all(themes.map((t) => renderToSvg(c.meta.id, {}, profile, t)));
-    out.forEach((r, i) => { expectValidSvg(r.svg); expect(r.theme).toBe(themes[i]!.id); expect(r.svg).toContain(themes[i]!.tokens.background); });
+    out.forEach((r, i) => {
+      expectValidSvg(r.svg);
+      expect(r.theme).toBe(themes[i]!.id);
+      expect(r.svg).toContain(themes[i]!.tokens.background);
+    });
     expect(new Set(out.map((r) => r.svg)).size).toBe(themes.length);
   });
   it("handles missing optional values and empty data", async () => {
-    const r = await renderToSvg(c.meta.id, emptyValues(c), { ...defaultProfile, displayName: "", username: "" }, theme);
+    const r = await renderToSvg(
+      c.meta.id,
+      emptyValues(c),
+      { ...defaultProfile, displayName: "", username: "" },
+      theme,
+    );
     expectValidSvg(r.svg);
   });
   it("handles long text", async () => {
@@ -86,7 +131,9 @@ describe.each(registry.map((c) => [c.meta.slug, c] as const))("%s", (_slug, c) =
     expectValidSvg(r.svg);
   });
   it("rejects wrong value types with validation issues instead of crashing", async () => {
-    const key = c.properties.find((p) => p.type === "boolean" || p.type === "list" || p.type === "number")?.key ?? c.properties[0]!.key;
+    const key =
+      c.properties.find((p) => p.type === "boolean" || p.type === "list" || p.type === "number")
+        ?.key ?? c.properties[0]!.key;
     const bad = { [key]: { nope: true } } as unknown as ComponentConfiguration;
     const err = await renderToSvg(c.meta.id, bad, profile, theme).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(InvalidConfigurationError);
@@ -113,12 +160,21 @@ describe("theme mapping", () => {
 
 describe("security", () => {
   it("user text cannot inject script or HTML", async () => {
-    const r = await renderToSvg("profile-hero", { name: `<script>alert(1)</script>`, tagline: `"><img src=x onerror=alert(1)><foreignObject>` }, profile, theme);
+    const r = await renderToSvg(
+      "profile-hero",
+      {
+        name: `<script>alert(1)</script>`,
+        tagline: `"><img src=x onerror=alert(1)><foreignObject>`,
+      },
+      profile,
+      theme,
+    );
     expectValidSvg(r.svg);
     expect(r.svg).not.toMatch(/<script|<foreignObject|onerror|<img/i);
   });
   it("validator rejects script, foreignObject, handlers and external references", () => {
-    const wrap = (inner: string, attrs = "") => `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"${attrs}>${inner}</svg>`;
+    const wrap = (inner: string, attrs = "") =>
+      `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"${attrs}>${inner}</svg>`;
     expect(validateSvg(wrap("<script>alert(1)</script>")).valid).toBe(false);
     expect(validateSvg(wrap("<foreignObject><div/></foreignObject>")).valid).toBe(false);
     expect(validateSvg(wrap("", ' onload="x()"')).valid).toBe(false);
@@ -130,8 +186,16 @@ describe("security", () => {
   it("validator rejects malformed XML and bad roots", () => {
     expect(validateSvg("<svg><g></svg>").valid).toBe(false);
     expect(validateSvg("<html></html>").valid).toBe(false);
-    expect(validateSvg('<svg xmlns="http://www.w3.org/2000/svg" width="0" height="10" viewBox="0 0 10 10"/>').valid).toBe(false);
-    expect(validateSvg('<!DOCTYPE svg [<!ENTITY x "y">]><svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"/>').valid).toBe(false);
+    expect(
+      validateSvg(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="10" viewBox="0 0 10 10"/>',
+      ).valid,
+    ).toBe(false);
+    expect(
+      validateSvg(
+        '<!DOCTYPE svg [<!ENTITY x "y">]><svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"/>',
+      ).valid,
+    ).toBe(false);
     expect(validateSvg("").valid).toBe(false);
   });
   it("remote, malformed or non-image avatar data falls back to initials", async () => {
@@ -144,7 +208,12 @@ describe("security", () => {
     expect(r.svg).not.toContain("<image");
   });
   it("invalid formats are reported and replaced, not rendered", async () => {
-    const r = await renderToSvg("profile-hero", { accent: "red; fill:url(x)", background: "nope" }, profile, theme);
+    const r = await renderToSvg(
+      "profile-hero",
+      { accent: "red; fill:url(x)", background: "nope" },
+      profile,
+      theme,
+    );
     expectValidSvg(r.svg);
     expect(r.validation.valid).toBe(false);
     expect(r.validation.issues.map((i) => i.field).sort()).toEqual(["accent", "background"]);
@@ -157,9 +226,15 @@ describe("cache", () => {
     const a = await renderToSvg("skill-matrix", {}, profile, theme);
     expect(await renderToSvg("skill-matrix", {}, profile, theme)).toBe(a);
     expect(svgCacheSize()).toBe(1);
-    expect((await renderToSvg("skill-matrix", { columns: 2 }, profile, theme)).metadata.hash).not.toBe(a.metadata.hash);
-    expect((await renderToSvg("skill-matrix", {}, profile, getTheme("nord"))).metadata.hash).not.toBe(a.metadata.hash);
-    expect((await renderToSvg("skill-matrix", {}, { ...profile, skills: ["Go"] }, theme)).metadata.hash).not.toBe(a.metadata.hash);
+    expect(
+      (await renderToSvg("skill-matrix", { columns: 2 }, profile, theme)).metadata.hash,
+    ).not.toBe(a.metadata.hash);
+    expect(
+      (await renderToSvg("skill-matrix", {}, profile, getTheme("nord"))).metadata.hash,
+    ).not.toBe(a.metadata.hash);
+    expect(
+      (await renderToSvg("skill-matrix", {}, { ...profile, skills: ["Go"] }, theme)).metadata.hash,
+    ).not.toBe(a.metadata.hash);
   });
 });
 
@@ -172,19 +247,35 @@ describe("export integration", () => {
     const out = await buildExport(blocks, profile);
     const direct = await renderToSvg("profile-hero", {}, profile, getTheme("dracula"));
     expect(out.assets[0]!.svg).toBe(direct.svg);
-    expect(out.assets.map((a) => a.path)).toEqual(["assets/devblocks/profile-hero.svg", "assets/devblocks/terminal-intro.svg"]);
-    expect(out.readme.indexOf("profile-hero.svg")).toBeLessThan(out.readme.indexOf("terminal-intro.svg"));
+    expect(out.assets.map((a) => a.path)).toEqual([
+      "assets/devblocks/profile-hero.svg",
+      "assets/devblocks/terminal-intro.svg",
+    ]);
+    expect(out.readme.indexOf("profile-hero.svg")).toBeLessThan(
+      out.readme.indexOf("terminal-intro.svg"),
+    );
     for (const a of out.assets) expectValidSvg(a.svg);
   });
   it("export follows the current configuration", async () => {
     const a = await buildExport(blocks, profile);
-    const b = await buildExport([{ ...blocks[0]!, config: { background: "bar" } }, blocks[1]!], profile);
+    const b = await buildExport(
+      [{ ...blocks[0]!, config: { background: "bar" } }, blocks[1]!],
+      profile,
+    );
     expect(b.assets[0]!.svg).not.toBe(a.assets[0]!.svg);
   });
   it("ZIP contains exactly the README, JSON, React file and referenced SVGs", async () => {
     const out = await buildExport(blocks, profile);
     const files = unzipSync(zipBundle(out));
-    expect(Object.keys(files).sort()).toEqual(["DeveloperProfile.tsx", "README.md", "assets/devblocks/profile-hero.svg", "assets/devblocks/terminal-intro.svg", "devblocks.json"].sort());
+    expect(Object.keys(files).sort()).toEqual(
+      [
+        "DeveloperProfile.tsx",
+        "README.md",
+        "assets/devblocks/profile-hero.svg",
+        "assets/devblocks/terminal-intro.svg",
+        "devblocks.json",
+      ].sort(),
+    );
     for (const a of out.assets) expect(out.readme).toContain(`](./${a.path})`);
     expect(strFromU8(files["assets/devblocks/profile-hero.svg"]!)).toBe(out.assets[0]!.svg);
   });

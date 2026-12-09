@@ -29,16 +29,22 @@ export const SAMPLE_PRESETS: ComponentPresetManifest[] = [
     id: "community.neon-profile",
     slug: "neon-profile",
     name: "Neon Profile Hero",
-    description: "High-contrast cyberpunk profile hero preset with cyan accent bar and focused tagline.",
+    description:
+      "High-contrast cyberpunk profile hero preset with cyan accent bar and focused tagline.",
     author: { name: "DevBlocks Samples", handle: "devblocks-examples" },
     version: "1.0.0",
     license: "MIT",
     type: "component-preset",
     category: "Profile",
     keywords: ["neon", "cyberpunk", "hero", "profile", "bar"],
-    preview: { width: 520, alt: "Cyberpunk neon profile hero card with cyan accent bar", thumbnailTheme: "cyberpunk" },
+    preview: {
+      width: 520,
+      alt: "Cyberpunk neon profile hero card with cyan accent bar",
+      thumbnailTheme: "cyberpunk",
+    },
     docs: {
-      usage: "Local example preset for profile-hero. Override tagline or bind fields from your profile.",
+      usage:
+        "Local example preset for profile-hero. Override tagline or bind fields from your profile.",
       notes: [
         "Uses the trusted built-in profile-hero renderer.",
         "Local example manifest only — not a published community package.",
@@ -64,14 +70,19 @@ export const SAMPLE_PRESETS: ComponentPresetManifest[] = [
     id: "community.minimal-stats",
     slug: "minimal-stats",
     name: "Minimal Grid Stats",
-    description: "Compact Nord-themed 2-column statistics grid focused on stars, commits, and pull requests.",
+    description:
+      "Compact Nord-themed 2-column statistics grid focused on stars, commits, and pull requests.",
     author: { name: "DevBlocks Samples", handle: "devblocks-examples" },
     version: "1.0.0",
     license: "MIT",
     type: "component-preset",
     category: "Statistics",
     keywords: ["stats", "grid", "minimal", "nord", "metrics"],
-    preview: { width: 420, alt: "Compact grid of developer GitHub statistics", thumbnailTheme: "nord" },
+    preview: {
+      width: 420,
+      alt: "Compact grid of developer GitHub statistics",
+      thumbnailTheme: "nord",
+    },
     docs: {
       usage: "Local example preset for developer-stats in compact grid mode.",
       notes: [
@@ -103,14 +114,19 @@ export const SAMPLE_PRESETS: ComponentPresetManifest[] = [
     id: "community.compact-oss-card",
     slug: "compact-oss-card",
     name: "Compact OSS Card",
-    description: "Streamlined Tokyo Night project showcase card tailored for active open-source repositories.",
+    description:
+      "Streamlined Tokyo Night project showcase card tailored for active open-source repositories.",
     author: { name: "DevBlocks Samples", handle: "devblocks-examples" },
     version: "1.0.0",
     license: "Apache-2.0",
     type: "component-preset",
     category: "Projects",
     keywords: ["project", "oss", "compact", "tokyo-night", "repo"],
-    preview: { width: 480, alt: "Compact open-source project showcase card", thumbnailTheme: "tokyo-night" },
+    preview: {
+      width: 480,
+      alt: "Compact open-source project showcase card",
+      thumbnailTheme: "tokyo-night",
+    },
     docs: {
       usage: "Local example preset for project-showcase in compact layout.",
       notes: [
@@ -137,7 +153,8 @@ export const SAMPLE_PRESETS: ComponentPresetManifest[] = [
     id: "community.retro-terminal-bio",
     slug: "retro-terminal-bio",
     name: "Retro Terminal Bio",
-    description: "Dracula-styled terminal introduction card with fish shell prompt and cursor indicator.",
+    description:
+      "Dracula-styled terminal introduction card with fish shell prompt and cursor indicator.",
     author: { name: "DevBlocks Samples", handle: "devblocks-examples" },
     version: "1.0.0",
     license: "MIT",
@@ -175,16 +192,22 @@ export const SAMPLE_COMPOSITIONS: CompositionManifest[] = [
     id: "community.developer-portfolio",
     slug: "developer-portfolio",
     name: "Full-Stack Developer Portfolio",
-    description: "Three-block declarative portfolio combining profile hero, pill skill matrix, and project showcase.",
+    description:
+      "Three-block declarative portfolio combining profile hero, pill skill matrix, and project showcase.",
     author: { name: "DevBlocks Samples", handle: "devblocks-examples" },
     version: "1.0.0",
     license: "MIT",
     type: "composition",
     category: "Profile",
     keywords: ["portfolio", "composition", "full-stack", "profile", "skills"],
-    preview: { width: 520, alt: "Multi-block developer portfolio composition", thumbnailTheme: "tokyo-night" },
+    preview: {
+      width: 520,
+      alt: "Multi-block developer portfolio composition",
+      thumbnailTheme: "tokyo-night",
+    },
     docs: {
-      usage: "Expands into profile-hero, skill-matrix, and project-showcase blocks in your playground or CLI build.",
+      usage:
+        "Expands into profile-hero, skill-matrix, and project-showcase blocks in your playground or CLI build.",
       notes: [
         "All three blocks render through trusted built-in DevBlocks renderers.",
         "Local example manifest only — not a published community package.",
@@ -228,7 +251,11 @@ export const SAMPLE_COMPOSITIONS: CompositionManifest[] = [
     type: "composition",
     category: "Community",
     keywords: ["maintainer", "open-source", "contributions", "bundle", "composition"],
-    preview: { width: 520, alt: "Open-source maintainer composition with heatmap", thumbnailTheme: "catppuccin-mocha" },
+    preview: {
+      width: 520,
+      alt: "Open-source maintainer composition with heatmap",
+      thumbnailTheme: "catppuccin-mocha",
+    },
     docs: {
       usage: "Expands into profile-hero, maintainer-card, and contribution-timeline.",
       notes: [

@@ -31,13 +31,16 @@ export function resolveComponent(idOrSlug: string): ComponentManifest | undefine
   return registry.find((c) => c.meta.slug === idOrSlug || c.meta.id === idOrSlug);
 }
 
-export const supportsTheme = (c: ComponentManifest, themeId: string) => c.themes === "all" || c.themes.includes(themeId);
+export const supportsTheme = (c: ComponentManifest, themeId: string) =>
+  c.themes === "all" || c.themes.includes(themeId);
 
 /** Validates every built-in manifest against the core schema. Returns problems keyed by component id. */
 export function validateCatalog(): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const c of registry) {
-    const errors = validateComponent(c, themes).filter((i) => i.severity === "error").map((i) => i.message);
+    const errors = validateComponent(c, themes)
+      .filter((i) => i.severity === "error")
+      .map((i) => i.message);
     if (errors.length) out[c.meta.id] = errors;
   }
   return out;

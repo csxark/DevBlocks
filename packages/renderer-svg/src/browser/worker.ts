@@ -3,7 +3,11 @@ import { renderToSvg } from "../engine/render-to-svg.ts";
 import { serializeError } from "../engine/errors.ts";
 import { setFontLoader } from "../engine/font-manager.ts";
 import { setLayoutLoader } from "../engine/layout-wasm.ts";
-import { createBrowserFontLoader, createBrowserLayoutLoader, type BrowserAssetUrls } from "./loaders.ts";
+import {
+  createBrowserFontLoader,
+  createBrowserLayoutLoader,
+  type BrowserAssetUrls,
+} from "./loaders.ts";
 import type { WorkerIn, WorkerOut } from "./protocol.ts";
 
 /**
@@ -12,14 +16,24 @@ import type { WorkerIn, WorkerOut } from "./protocol.ts";
  *
  *   installRenderWorker(self, { fonts: { "inter-latin-400-normal.woff": interUrl, … }, layoutWasm: wasmUrl });
  */
-export function installRenderWorker(scope: { onmessage: ((e: MessageEvent<WorkerIn>) => void) | null; postMessage: (m: WorkerOut) => void }, urls: BrowserAssetUrls) {
+export function installRenderWorker(
+  scope: {
+    onmessage: ((e: MessageEvent<WorkerIn>) => void) | null;
+    postMessage: (m: WorkerOut) => void;
+  },
+  urls: BrowserAssetUrls,
+) {
   setFontLoader(createBrowserFontLoader(urls.fonts));
   setLayoutLoader(createBrowserLayoutLoader(urls.layoutWasm));
   scope.onmessage = async (e) => {
     const { id, request: r } = e.data;
     let msg: WorkerOut;
     try {
-      msg = { id, ok: true, result: await renderToSvg(r.componentId, r.configuration, r.profile, getTheme(r.themeId)) };
+      msg = {
+        id,
+        ok: true,
+        result: await renderToSvg(r.componentId, r.configuration, r.profile, getTheme(r.themeId)),
+      };
     } catch (err) {
       msg = { id, ok: false, error: serializeError(err) };
     }

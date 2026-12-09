@@ -1,0 +1,23 @@
+name: Documentation issue
+description: Report missing, unclear, or inaccurate documentation in README, CONTRIBUTING, or docs/.
+title: "[Docs]: "
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Documentation page or section
+      placeholder: e.g. docs/CLI.md — Quick start section
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: Issue description
+      description: What is unclear, outdated, broken, or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: Suggested correction
+      description: Share proposed wording, verified commands, or examples if available.

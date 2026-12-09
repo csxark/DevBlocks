@@ -5,7 +5,14 @@ function terminalLines(p: DeveloperProfile): string[] {
   const out = ["$ whoami", p.displayName || p.username];
   if (p.tagline) out.push(p.tagline);
   if (p.skills.length) out.push("$ cat skills.txt", p.skills.slice(0, 6).join(" · "));
-  if (p.projects.length) out.push("$ ls projects/", p.projects.slice(0, 4).map((x) => x.name).join("  "));
+  if (p.projects.length)
+    out.push(
+      "$ ls projects/",
+      p.projects
+        .slice(0, 4)
+        .map((x) => x.name)
+        .join("  "),
+    );
   return out;
 }
 
@@ -33,17 +40,23 @@ export const PROFILE_FIELDS: Readonly<Record<ProfileField, (p: DeveloperProfile)
   "projects.0.forks": (p) => p.projects[0]?.forks ?? 0,
   "projects.0.updatedAt": (p) => p.projects[0]?.updatedAt ?? "",
   "projects.0.dataFreshness": (p) => p.projects[0]?.dataFreshness ?? "",
-  "contributions.summary": (p) => p.contributions.map((c) => (c.description ? `${c.project} — ${c.description}` : c.project)),
-  "githubStats.publicRepositories": (p) => p.githubStats?.publicRepositories === undefined ? "" : String(p.githubStats.publicRepositories),
-  "githubStats.followers": (p) => p.githubStats?.followers === undefined ? "" : String(p.githubStats.followers),
-  "githubStats.following": (p) => p.githubStats?.following === undefined ? "" : String(p.githubStats.following),
-  "githubStats.publicGists": (p) => p.githubStats?.publicGists === undefined ? "" : String(p.githubStats.publicGists),
+  "contributions.summary": (p) =>
+    p.contributions.map((c) => (c.description ? `${c.project} — ${c.description}` : c.project)),
+  "githubStats.publicRepositories": (p) =>
+    p.githubStats?.publicRepositories === undefined ? "" : String(p.githubStats.publicRepositories),
+  "githubStats.followers": (p) =>
+    p.githubStats?.followers === undefined ? "" : String(p.githubStats.followers),
+  "githubStats.following": (p) =>
+    p.githubStats?.following === undefined ? "" : String(p.githubStats.following),
+  "githubStats.publicGists": (p) =>
+    p.githubStats?.publicGists === undefined ? "" : String(p.githubStats.publicGists),
   "githubStats.status": (p) => p.githubStats?.status ?? "unavailable",
   "githubStats.fetchedAt": (p) => p.githubStats?.fetchedAt ?? "",
   "terminal.lines": terminalLines,
 };
 
-export const isProfileField = (v: unknown): v is ProfileField => typeof v === "string" && Object.hasOwn(PROFILE_FIELDS, v);
+export const isProfileField = (v: unknown): v is ProfileField =>
+  typeof v === "string" && Object.hasOwn(PROFILE_FIELDS, v);
 
 export function readProfileField(profile: DeveloperProfile, field: ProfileField): PropValue {
   const read = PROFILE_FIELDS[field];

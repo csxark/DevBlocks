@@ -1,5 +1,14 @@
 import type { ComponentType, CSSProperties } from "react";
-import { getTheme, resolveConfig, emptyProfile, summarize, type ComponentConfiguration, type PropValue, type RenderProps, type ThemeDefinition } from "@devblocks/core";
+import {
+  getTheme,
+  resolveConfig,
+  emptyProfile,
+  summarize,
+  type ComponentConfiguration,
+  type PropValue,
+  type RenderProps,
+  type ThemeDefinition,
+} from "@devblocks/core";
 import { getComponent } from "@devblocks/registry";
 import { themeVars } from "./frame.tsx";
 import type { BlockBaseProps } from "./props.ts";
@@ -30,14 +39,23 @@ export const resolveTheme = (theme: string | ThemeDefinition | undefined): Theme
 const BASE_KEYS = new Set(["theme", "profile", "className", "style", "id", "aria-label"]);
 
 /** Turns component props into a block configuration: only keys in the manifest's property schema, only valid value types. */
-export function propsToConfig(slug: string, props: Record<string, unknown>): ComponentConfiguration {
+export function propsToConfig(
+  slug: string,
+  props: Record<string, unknown>,
+): ComponentConfiguration {
   const manifest = getComponent(slug);
   const out: ComponentConfiguration = {};
   if (!manifest) return out;
   for (const p of manifest.properties) {
     if (BASE_KEYS.has(p.key)) continue;
     const v = props[p.key];
-    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean" || (Array.isArray(v) && v.every((x) => typeof x === "string"))) out[p.key] = v as PropValue;
+    if (
+      typeof v === "string" ||
+      typeof v === "number" ||
+      typeof v === "boolean" ||
+      (Array.isArray(v) && v.every((x) => typeof x === "string"))
+    )
+      out[p.key] = v as PropValue;
   }
   return out;
 }

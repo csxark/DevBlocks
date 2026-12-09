@@ -1,8 +1,9 @@
 node_modules
 dist
+dist-ssr
 .output
-.vinxi
-pnpm-lock.yaml
+.wrangler
+playwright-report
+test-results
 package-lock.json
-bun.lock
-routeTree.gen.ts
+examples/community-registry

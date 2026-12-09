@@ -5,7 +5,10 @@ import { open } from "./helpers";
 
 test("README, SVG assets and ZIP export with relative paths", async ({ page }) => {
   await open(page, "/playground");
-  await page.getByRole("button", { name: /Export profile|Export$/ }).first().click();
+  await page
+    .getByRole("button", { name: /Export profile|Export$/ })
+    .first()
+    .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("tab", { name: "README" })).toBeVisible();
   await expect(dialog.getByRole("tab", { name: /SVG assets \(3\)/ })).toBeVisible();
@@ -21,5 +24,7 @@ test("README, SVG assets and ZIP export with relative paths", async ({ page }) =
   const svg = strFromU8(files["assets/devblocks/profile-hero.svg"]!);
   expect(svg.startsWith("<svg")).toBe(true);
   expect(svg).toContain("<title>");
-  expect(Object.keys(files)).toEqual(expect.arrayContaining(["DeveloperProfile.tsx", "devblocks.json"]));
+  expect(Object.keys(files)).toEqual(
+    expect.arrayContaining(["DeveloperProfile.tsx", "devblocks.json"]),
+  );
 });

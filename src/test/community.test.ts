@@ -1,7 +1,6 @@
-import { QueryClient } from "@tanstack/react-query";
-import { createRouter, rootRouteId } from "@tanstack/react-router";
+import { matchRoutes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
-import { routeTree } from "@/routeTree.gen";
+import { appRoutes } from "@/application/routes";
 import {
   getAvailableCommunityArtifacts,
   installCommunityManifest,
@@ -17,10 +16,10 @@ describe("community routes and browser store", () => {
   });
 
   it("matches /community, /community/$artifactId, and /community/submit", () => {
-    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     for (const url of ["/community", "/community/community.neon-profile", "/community/submit"]) {
-      const matches = router.matchRoutes(url);
-      expect(matches.at(-1)?.routeId, url).not.toBe(rootRouteId);
+      const matches = matchRoutes(appRoutes, url);
+      expect(matches, url).not.toBeNull();
+      expect(matches?.at(-1)?.route.path, url).not.toBe("*");
     }
   });
 
@@ -29,7 +28,11 @@ describe("community routes and browser store", () => {
     const resolved = await resolveCommunityManifest(preset.id);
     expect(resolved.ok).toBe(true);
     if (resolved.ok) {
-      const res = installCommunityManifest(resolved.manifest, resolved.sha256, resolved.registrySource);
+      const res = installCommunityManifest(
+        resolved.manifest,
+        resolved.sha256,
+        resolved.registrySource,
+      );
       expect(res.ok).toBe(true);
     }
     const items = getAvailableCommunityArtifacts();

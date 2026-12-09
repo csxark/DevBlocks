@@ -1,7 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { open, waitForSvg } from "./helpers";
 
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!sessionStorage.getItem("e2e")) { localStorage.clear(); sessionStorage.setItem("e2e", "1"); } }); });
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("e2e")) {
+      localStorage.clear();
+      sessionStorage.setItem("e2e", "1");
+    }
+  });
+});
 
 test("edit, theme, modes, duplicate, reorder, save and persist", async ({ page }) => {
   await open(page, "/playground");

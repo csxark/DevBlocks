@@ -1,6 +1,10 @@
 import { themes, validateValue, type ComponentManifest, type PropValue } from "@devblocks/core";
 import { normalizeTrustedRendererId, resolveTrustedRenderer } from "../built-in/index.ts";
-import { evaluateCompatibility, DEFAULT_COMPATIBILITY_ENV, type CompatibilityEnvironment } from "../compatibility/index.ts";
+import {
+  evaluateCompatibility,
+  DEFAULT_COMPATIBILITY_ENV,
+  type CompatibilityEnvironment,
+} from "../compatibility/index.ts";
 import {
   MAX_MANIFEST_BYTES,
   MAX_REGISTRY_INDEX_BYTES,
@@ -34,8 +38,7 @@ const K256 = new Uint32Array([
 ]);
 
 const H256_INIT = [
-  0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-  0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+  0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ] as const;
 
 const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n));
@@ -63,7 +66,16 @@ export function sha256Hex(text: string): string {
       w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0;
     }
 
-    let [a, b, c, d, e, f, g, hh] = h as [number, number, number, number, number, number, number, number];
+    let [a, b, c, d, e, f, g, hh] = h as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
     for (let i = 0; i < 64; i++) {
       const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
       const ch = (e & f) ^ (~e & g);
@@ -72,15 +84,23 @@ export function sha256Hex(text: string): string {
       const maj = (a & b) ^ (a & c) ^ (b & c);
       const temp2 = (S0 + maj) >>> 0;
 
-      hh = g; g = f; f = e;
+      hh = g;
+      g = f;
+      f = e;
       e = (d + temp1) >>> 0;
-      d = c; c = b; b = a;
+      d = c;
+      c = b;
+      b = a;
       a = (temp1 + temp2) >>> 0;
     }
-    h[0] = (h[0]! + a) >>> 0; h[1] = (h[1]! + b) >>> 0;
-    h[2] = (h[2]! + c) >>> 0; h[3] = (h[3]! + d) >>> 0;
-    h[4] = (h[4]! + e) >>> 0; h[5] = (h[5]! + f) >>> 0;
-    h[6] = (h[6]! + g) >>> 0; h[7] = (h[7]! + hh) >>> 0;
+    h[0] = (h[0]! + a) >>> 0;
+    h[1] = (h[1]! + b) >>> 0;
+    h[2] = (h[2]! + c) >>> 0;
+    h[3] = (h[3]! + d) >>> 0;
+    h[4] = (h[4]! + e) >>> 0;
+    h[5] = (h[5]! + f) >>> 0;
+    h[6] = (h[6]! + g) >>> 0;
+    h[7] = (h[7]! + hh) >>> 0;
   }
 
   return h.map((x) => x.toString(16).padStart(8, "0")).join("");
@@ -122,7 +142,10 @@ function isPrivateOrLoopbackHost(hostname: string): boolean {
   return false;
 }
 
-export function validateSafeHttpsUrl(rawUrl: string, label = "URL"): { ok: true; url: URL } | { ok: false; error: string } {
+export function validateSafeHttpsUrl(
+  rawUrl: string,
+  label = "URL",
+): { ok: true; url: URL } | { ok: false; error: string } {
   let u: URL;
   try {
     u = new URL(rawUrl);
@@ -142,16 +165,24 @@ export function validateSafeHttpsUrl(rawUrl: string, label = "URL"): { ok: true;
     return { ok: false, error: `${label} must not include a URL fragment.` };
   }
   if (isPrivateOrLoopbackHost(u.hostname)) {
-    return { ok: false, error: `${label} host "${u.hostname}" is a localhost or private network address and is blocked.` };
+    return {
+      ok: false,
+      error: `${label} host "${u.hostname}" is a localhost or private network address and is blocked.`,
+    };
   }
   return { ok: true, url: u };
 }
 
-export function validateRegistryUrl(rawUrl: string): { ok: true; url: URL } | { ok: false; error: string } {
+export function validateRegistryUrl(
+  rawUrl: string,
+): { ok: true; url: URL } | { ok: false; error: string } {
   const res = validateSafeHttpsUrl(rawUrl, "Registry URL");
   if (!res.ok) return res;
   if (res.url.search) {
-    return { ok: false, error: "Registry URL must point to a static JSON resource without query parameters." };
+    return {
+      ok: false,
+      error: "Registry URL must point to a static JSON resource without query parameters.",
+    };
   }
   return res;
 }
@@ -198,7 +229,10 @@ const DANGEROUS_PATTERNS: { regex: RegExp; label: string }[] = [
   { regex: /<\s*(object|embed|style|link|meta|form)\b/i, label: "raw HTML tag" },
   { regex: /\bjavascript\s*:/i, label: "javascript: URI" },
   { regex: /\bvbscript\s*:/i, label: "vbscript: URI" },
-  { regex: /\bdata\s*:\s*(text\/html|image\/svg\+xml|application\/javascript)/i, label: "executable data: URI" },
+  {
+    regex: /\bdata\s*:\s*(text\/html|image\/svg\+xml|application\/javascript)/i,
+    label: "executable data: URI",
+  },
   { regex: /\bon(load|error|click|mouseover|focus)\s*=/i, label: "inline event handler attribute" },
   { regex: /\bsrcdoc\s*=/i, label: "srcdoc attribute" },
   { regex: /\b(eval|new\s+Function)\s*\(/, label: "dynamic JS execution expression" },
@@ -212,7 +246,12 @@ export function scanSecurityPayloads(value: unknown, pathPrefix = "root"): Valid
 
   const visit = (val: unknown, currentPath: string, depth: number) => {
     if (depth > 20) {
-      issues.push({ severity: "error", path: currentPath, code: "MAX_DEPTH", message: "Object nesting exceeds maximum allowed depth." });
+      issues.push({
+        severity: "error",
+        path: currentPath,
+        code: "MAX_DEPTH",
+        message: "Object nesting exceeds maximum allowed depth.",
+      });
       return;
     }
     if (typeof val === "string") {
@@ -337,7 +376,12 @@ export function validateManifestObject(
   }
 
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    issues.push({ severity: "error", path: "(root)", code: "INVALID_ROOT", message: "Manifest must be a JSON object." });
+    issues.push({
+      severity: "error",
+      path: "(root)",
+      code: "INVALID_ROOT",
+      message: "Manifest must be a JSON object.",
+    });
     return { valid: false, issues };
   }
 
@@ -381,11 +425,18 @@ export function validateManifestObject(
 
   if (manifest.author.url) {
     const u = validateSafeHttpsUrl(manifest.author.url, "author.url");
-    if (!u.ok) issues.push({ severity: "error", path: "author.url", code: "UNSAFE_URL", message: u.error });
+    if (!u.ok)
+      issues.push({ severity: "error", path: "author.url", code: "UNSAFE_URL", message: u.error });
   }
   if (manifest.origin.sourceUrl) {
     const u = validateSafeHttpsUrl(manifest.origin.sourceUrl, "origin.sourceUrl");
-    if (!u.ok) issues.push({ severity: "error", path: "origin.sourceUrl", code: "UNSAFE_URL", message: u.error });
+    if (!u.ok)
+      issues.push({
+        severity: "error",
+        path: "origin.sourceUrl",
+        code: "UNSAFE_URL",
+        message: u.error,
+      });
   }
 
   const themeSet = new Set(themes.map((t) => t.id));
@@ -498,7 +549,11 @@ export function validateManifestObject(
     });
   }
 
-  const compat = evaluateCompatibility(manifest.compatibility, referencedRenderers, opts?.env ?? DEFAULT_COMPATIBILITY_ENV);
+  const compat = evaluateCompatibility(
+    manifest.compatibility,
+    referencedRenderers,
+    opts?.env ?? DEFAULT_COMPATIBILITY_ENV,
+  );
   if (!compat.compatible) {
     for (const reason of compat.reasons) {
       issues.push({
@@ -541,23 +596,27 @@ export function validateManifestJson(
   if (utf8ByteLength(jsonText) > MAX_MANIFEST_BYTES) {
     return {
       valid: false,
-      issues: [{
-        severity: "error",
-        path: "(root)",
-        code: "MAX_SIZE_EXCEEDED",
-        message: `Manifest exceeds maximum size of ${MAX_MANIFEST_BYTES} bytes.`,
-      }],
+      issues: [
+        {
+          severity: "error",
+          path: "(root)",
+          code: "MAX_SIZE_EXCEEDED",
+          message: `Manifest exceeds maximum size of ${MAX_MANIFEST_BYTES} bytes.`,
+        },
+      ],
     };
   }
   if (hasRawPrototypeKey(jsonText)) {
     return {
       valid: false,
-      issues: [{
-        severity: "error",
-        path: "(root)",
-        code: "PROTOTYPE_POLLUTION",
-        message: "Manifest contains forbidden prototype-related JSON keys.",
-      }],
+      issues: [
+        {
+          severity: "error",
+          path: "(root)",
+          code: "PROTOTYPE_POLLUTION",
+          message: "Manifest contains forbidden prototype-related JSON keys.",
+        },
+      ],
     };
   }
   let parsed: unknown;
@@ -566,15 +625,21 @@ export function validateManifestJson(
   } catch (e) {
     return {
       valid: false,
-      issues: [{
-        severity: "error",
-        path: "(root)",
-        code: "INVALID_JSON",
-        message: `Invalid JSON: ${e instanceof Error ? e.message : String(e)}`,
-      }],
+      issues: [
+        {
+          severity: "error",
+          path: "(root)",
+          code: "INVALID_JSON",
+          message: `Invalid JSON: ${e instanceof Error ? e.message : String(e)}`,
+        },
+      ],
     };
   }
-  return validateManifestObject(parsed, { rawJsonText: jsonText, expectedSha256: opts?.expectedSha256, env: opts?.env });
+  return validateManifestObject(parsed, {
+    rawJsonText: jsonText,
+    expectedSha256: opts?.expectedSha256,
+    env: opts?.env,
+  });
 }
 
 // ───────────────────────── Registry Index Validation ─────────────────────────
@@ -590,23 +655,27 @@ export function validateRegistryIndex(
     if (utf8ByteLength(rawOrText) > MAX_REGISTRY_INDEX_BYTES) {
       return {
         valid: false,
-        issues: [{
-          severity: "error",
-          path: "(root)",
-          code: "MAX_SIZE_EXCEEDED",
-          message: `Registry index exceeds maximum size of ${MAX_REGISTRY_INDEX_BYTES} bytes.`,
-        }],
+        issues: [
+          {
+            severity: "error",
+            path: "(root)",
+            code: "MAX_SIZE_EXCEEDED",
+            message: `Registry index exceeds maximum size of ${MAX_REGISTRY_INDEX_BYTES} bytes.`,
+          },
+        ],
       };
     }
     if (hasRawPrototypeKey(rawOrText)) {
       return {
         valid: false,
-        issues: [{
-          severity: "error",
-          path: "(root)",
-          code: "PROTOTYPE_POLLUTION",
-          message: "Registry index contains forbidden prototype-related JSON keys.",
-        }],
+        issues: [
+          {
+            severity: "error",
+            path: "(root)",
+            code: "PROTOTYPE_POLLUTION",
+            message: "Registry index contains forbidden prototype-related JSON keys.",
+          },
+        ],
       };
     }
     try {
@@ -614,12 +683,14 @@ export function validateRegistryIndex(
     } catch (e) {
       return {
         valid: false,
-        issues: [{
-          severity: "error",
-          path: "(root)",
-          code: "INVALID_JSON",
-          message: `Invalid registry JSON: ${e instanceof Error ? e.message : String(e)}`,
-        }],
+        issues: [
+          {
+            severity: "error",
+            path: "(root)",
+            code: "INVALID_JSON",
+            message: `Invalid registry JSON: ${e instanceof Error ? e.message : String(e)}`,
+          },
+        ],
       };
     }
   }
@@ -658,7 +729,8 @@ export function validateRegistryIndex(
   ] as const) {
     if (url) {
       const check = validateSafeHttpsUrl(url, label);
-      if (!check.ok) issues.push({ severity: "error", path: label, code: "UNSAFE_URL", message: check.error });
+      if (!check.ok)
+        issues.push({ severity: "error", path: label, code: "UNSAFE_URL", message: check.error });
     }
   }
 
@@ -670,33 +742,69 @@ export function validateRegistryIndex(
   index.artifacts.forEach((entry, idx) => {
     const prefix = `artifacts[${idx}]`;
     if (!entry.id.endsWith(`.${entry.slug}`)) {
-      issues.push({ severity: "error", path: `${prefix}.id`, code: "ID_SLUG_MISMATCH", message: `Artifact id "${entry.id}" must end with ".${entry.slug}".` });
+      issues.push({
+        severity: "error",
+        path: `${prefix}.id`,
+        code: "ID_SLUG_MISMATCH",
+        message: `Artifact id "${entry.id}" must end with ".${entry.slug}".`,
+      });
     }
     if (seenIds.has(entry.id)) {
-      issues.push({ severity: "error", path: `${prefix}.id`, code: "DUPLICATE_ID", message: `Duplicate artifact id "${entry.id}".` });
+      issues.push({
+        severity: "error",
+        path: `${prefix}.id`,
+        code: "DUPLICATE_ID",
+        message: `Duplicate artifact id "${entry.id}".`,
+      });
     }
     seenIds.add(entry.id);
 
     if (seenSlugs.has(entry.slug)) {
-      issues.push({ severity: "error", path: `${prefix}.slug`, code: "DUPLICATE_SLUG", message: `Duplicate artifact slug "${entry.slug}".` });
+      issues.push({
+        severity: "error",
+        path: `${prefix}.slug`,
+        code: "DUPLICATE_SLUG",
+        message: `Duplicate artifact slug "${entry.slug}".`,
+      });
     }
     seenSlugs.add(entry.slug);
 
     if (seenPaths.has(entry.manifestPath)) {
-      issues.push({ severity: "error", path: `${prefix}.manifestPath`, code: "DUPLICATE_PATH", message: `Duplicate manifestPath "${entry.manifestPath}".` });
+      issues.push({
+        severity: "error",
+        path: `${prefix}.manifestPath`,
+        code: "DUPLICATE_PATH",
+        message: `Duplicate manifestPath "${entry.manifestPath}".`,
+      });
     }
     seenPaths.add(entry.manifestPath);
 
     if (entry.author.url) {
       const check = validateSafeHttpsUrl(entry.author.url, `${prefix}.author.url`);
-      if (!check.ok) issues.push({ severity: "error", path: `${prefix}.author.url`, code: "UNSAFE_URL", message: check.error });
+      if (!check.ok)
+        issues.push({
+          severity: "error",
+          path: `${prefix}.author.url`,
+          code: "UNSAFE_URL",
+          message: check.error,
+        });
     }
 
     if (!themeSet.has(entry.defaultTheme)) {
-      issues.push({ severity: "error", path: `${prefix}.defaultTheme`, code: "UNKNOWN_THEME", message: `Unknown defaultTheme "${entry.defaultTheme}".` });
+      issues.push({
+        severity: "error",
+        path: `${prefix}.defaultTheme`,
+        code: "UNKNOWN_THEME",
+        message: `Unknown defaultTheme "${entry.defaultTheme}".`,
+      });
     }
 
-    const renderers = entry.type === "component-preset" ? (entry.renderer ? [entry.renderer] : []) : (entry.renderers ?? []);
+    const renderers =
+      entry.type === "component-preset"
+        ? entry.renderer
+          ? [entry.renderer]
+          : []
+        : (entry.renderers ?? []);
     if (renderers.length === 0) {
       issues.push({
         severity: "error",
@@ -707,7 +815,12 @@ export function validateRegistryIndex(
     } else {
       for (const r of renderers) {
         if (!normalizeTrustedRendererId(r)) {
-          issues.push({ severity: "error", path: prefix, code: "UNTRUSTED_RENDERER", message: `Untrusted renderer "${r}" in entry "${entry.id}".` });
+          issues.push({
+            severity: "error",
+            path: prefix,
+            code: "UNTRUSTED_RENDERER",
+            message: `Untrusted renderer "${r}" in entry "${entry.id}".`,
+          });
         }
       }
     }
@@ -756,7 +869,12 @@ export function validateRegistryBundle(
     }
 
     const m = res.manifest;
-    if (m.id !== entry.id || m.slug !== entry.slug || m.version !== entry.version || m.type !== entry.type) {
+    if (
+      m.id !== entry.id ||
+      m.slug !== entry.slug ||
+      m.version !== entry.version ||
+      m.type !== entry.type
+    ) {
       issues.push({
         severity: "error",
         path: entry.manifestPath,

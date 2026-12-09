@@ -38,11 +38,17 @@ describe("registry search and filters", () => {
     expect(r.map((c) => c.meta.slug).sort()).toEqual(["skill-matrix", "tech-stack-grid"]);
   });
   it("searches names and tags", () => {
-    expect(filterComponents(registry, { q: "terminal", category: "all", sort: "name" }).map((c) => c.meta.slug)).toEqual(["terminal-intro"]);
+    expect(
+      filterComponents(registry, { q: "terminal", category: "all", sort: "name" }).map(
+        (c) => c.meta.slug,
+      ),
+    ).toEqual(["terminal-intro"]);
     expect(filterComponents(registry, { q: "zzz", category: "all", sort: "name" })).toHaveLength(0);
   });
   it("sorts by name", () => {
-    const names = filterComponents(registry, { q: "", category: "all", sort: "name" }).map((c) => c.meta.name);
+    const names = filterComponents(registry, { q: "", category: "all", sort: "name" }).map(
+      (c) => c.meta.name,
+    );
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
 });

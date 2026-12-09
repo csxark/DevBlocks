@@ -174,4 +174,31 @@ describe("GitHub GraphQL contribution provider", () => {
       }),
     ).rejects.toBeInstanceOf(GithubContributionError);
   });
+
+  it("enforces response size bounds and AbortController timeout on GraphQL requests", async () => {
+    const slowFetch = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          const err = new Error("Aborted");
+          err.name = "AbortError";
+          reject(err);
+        });
+      });
+    });
+    const timeoutProvider = createGithubGraphqlContributionProvider({
+      token: "server-token",
+      fetch: slowFetch as unknown as typeof fetch,
+      timeoutMs: 15,
+    });
+    await expect(timeoutProvider.getContributionCalendar("octocat")).rejects.toThrow("timed out");
+
+    const boundedProvider = createGithubGraphqlContributionProvider({
+      token: "server-token",
+      fetch: vi.fn(async () => response(payload)) as unknown as typeof fetch,
+      maxResponseBytes: 50,
+    });
+    await expect(boundedProvider.getContributionCalendar("octocat")).rejects.toThrow(
+      "maximum allowed size",
+    );
+  });
 });

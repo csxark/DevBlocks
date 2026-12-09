@@ -1,0 +1,67 @@
+name: Component proposal
+description: Propose a new trusted built-in component renderer or community registry capability.
+title: "[Component]: "
+body:
+  - type: textarea
+    id: purpose
+    attributes:
+      label: Component purpose
+      description: What developer story, metric, or profile information does this component communicate?
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Proposed name and slug
+      placeholder: e.g. Release Highlights (`release-highlights`)
+    validations:
+      required: true
+  - type: textarea
+    id: users
+    attributes:
+      label: Intended users
+      description: Who will display this block in their README or React portfolio?
+    validations:
+      required: true
+  - type: dropdown
+    id: compatibility
+    attributes:
+      label: Renderer compatibility & distribution tier
+      options:
+        - Declarative community preset / composition using existing trusted renderers
+        - New trusted built-in component requiring both @devblocks/react and @devblocks/renderer-svg
+    validations:
+      required: true
+  - type: textarea
+    id: props
+    attributes:
+      label: Proposed properties and defaults
+      description: List key properties, types, validation rules, and optional profile field bindings.
+    validations:
+      required: true
+  - type: textarea
+    id: themes
+    attributes:
+      label: Theme requirements
+      description: Confirm how the component uses existing ThemeDefinition color tokens without hardcoded colors.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example output or configuration
+      description: Provide sample JSON configuration, SVG mockup notes, or React JSX usage.
+  - type: textarea
+    id: accessibility
+    attributes:
+      label: Accessibility considerations
+      description: Region ARIA labels, SVG <title> summary template, color contrast, and reduced-motion behavior.
+    validations:
+      required: true
+  - type: checkboxes
+    id: licensing
+    attributes:
+      label: Licensing confirmation
+      options:
+        - label: Any icons, fonts, or graphic assets used are compatible with the MIT license and documented cleanly.
+          required: true
