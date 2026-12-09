@@ -6,7 +6,7 @@ import { open } from "./helpers";
 test("README, SVG assets and ZIP export with relative paths", async ({ page }) => {
   await open(page, "/playground");
   await page
-    .getByRole("button", { name: /Export profile|Export$/ })
+    .getByRole("button", { name: /^(?:Export profile|Export)$/ })
     .first()
     .click();
   const dialog = page.getByRole("dialog");

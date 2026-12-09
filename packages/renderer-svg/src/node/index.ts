@@ -1,4 +1,5 @@
-import { readFile, stat } from "node:fs/promises";
+import { constants } from "node:fs";
+import { type FileHandle, lstat, open, realpath } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +8,12 @@ import { setLayoutLoader, type LayoutLoader } from "../engine/layout-wasm.ts";
 
 /** Largest asset accepted; the bundled woff files are ~10–100 KB, layout.wasm ~520 KB. */
 const MAX_BYTES = 4_000_000;
+const NOFOLLOW = constants.O_NOFOLLOW ?? 0;
+
+interface CandidatePath {
+  path: string;
+  baseDir?: string | undefined;
+}
 
 function here(): string | null {
   try {
@@ -20,28 +27,92 @@ function here(): string | null {
  * Candidate locations, in order: the package's own dist/fonts (published tarball), next to a single-file
  * bundle such as the CLI (./fonts), then the @fontsource package (workspace development).
  */
-function fontCandidates(pkg: string, file: string): string[] {
-  const out: string[] = [];
+function fontCandidates(pkg: string, file: string): CandidatePath[] {
+  const out: CandidatePath[] = [];
   const dir = here();
-  if (dir) out.push(path.join(dir, "..", "fonts", file), path.join(dir, "fonts", file));
+  if (dir) {
+    const pkgFontsDir = path.join(dir, "..", "fonts");
+    const bundleFontsDir = path.join(dir, "fonts");
+    out.push(
+      { path: path.join(pkgFontsDir, file), baseDir: pkgFontsDir },
+      { path: path.join(bundleFontsDir, file), baseDir: bundleFontsDir },
+    );
+  }
   try {
-    out.push(createRequire(import.meta.url).resolve(`${pkg}/files/${file}`));
+    const resolved = createRequire(import.meta.url).resolve(`${pkg}/files/${file}`);
+    out.push({ path: resolved, baseDir: path.dirname(resolved) });
   } catch {
     /* not installed */
   }
   return out;
 }
 
-async function readFirst(paths: string[], what: string): Promise<ArrayBuffer> {
-  for (const p of paths) {
+function isInsideDir(base: string, target: string): boolean {
+  const rel = path.relative(base, target);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+async function readCandidate(
+  candidate: CandidatePath,
+  maxBytes: number,
+): Promise<ArrayBuffer | null> {
+  const targetPath = path.resolve(candidate.path);
+  let realBase: string | undefined;
+  if (candidate.baseDir) {
     try {
-      const s = await stat(p);
-      if (!s.isFile() || s.size > MAX_BYTES) continue;
-      const buf = await readFile(p);
-      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+      realBase = await realpath(candidate.baseDir);
     } catch {
-      /* try next */
+      return null;
     }
+    if (!isInsideDir(realBase, targetPath)) return null;
+  }
+
+  let handle: FileHandle | undefined;
+  try {
+    handle = await open(targetPath, constants.O_RDONLY | NOFOLLOW);
+  } catch {
+    return null;
+  }
+
+  try {
+    if (NOFOLLOW === 0) {
+      const ls = await lstat(targetPath);
+      if (ls.isSymbolicLink()) return null;
+    }
+    if (realBase) {
+      const realTarget = await realpath(targetPath);
+      if (!isInsideDir(realBase, realTarget)) return null;
+    }
+    const s = await handle.stat();
+    if (!s.isFile() || s.size > maxBytes) return null;
+
+    const chunks: Buffer[] = [];
+    let total = 0;
+    const buf = Buffer.allocUnsafe(Math.min(65536, Math.max(1024, maxBytes + 1)));
+    for (;;) {
+      const remaining = maxBytes + 1 - total;
+      const { bytesRead } = await handle.read(buf, 0, Math.min(buf.length, remaining), null);
+      if (bytesRead === 0) break;
+      total += bytesRead;
+      if (total > maxBytes) return null;
+      chunks.push(Buffer.from(buf.subarray(0, bytesRead)));
+    }
+    const combined = Buffer.concat(chunks, total);
+    return combined.buffer.slice(
+      combined.byteOffset,
+      combined.byteOffset + combined.byteLength,
+    ) as ArrayBuffer;
+  } catch {
+    return null;
+  } finally {
+    await handle.close();
+  }
+}
+
+async function readFirst(candidates: CandidatePath[], what: string): Promise<ArrayBuffer> {
+  for (const candidate of candidates) {
+    const buf = await readCandidate(candidate, MAX_BYTES);
+    if (buf !== null) return buf;
   }
   throw new Error(`${what} was not found. Reinstall @devblocks/renderer-svg.`);
 }
@@ -53,13 +124,19 @@ export const nodeFontLoader: FontLoader = (font) =>
 /** Node adapter for Satori's layout.wasm: the package's dist copy, next to a bundle, then the satori package. */
 export const nodeLayoutLoader: LayoutLoader = () => {
   const dir = here();
-  const paths = dir ? [path.join(dir, "..", "layout.wasm"), path.join(dir, "layout.wasm")] : [];
+  const candidates: CandidatePath[] = dir
+    ? [
+        { path: path.join(dir, "..", "layout.wasm"), baseDir: path.join(dir, "..") },
+        { path: path.join(dir, "layout.wasm"), baseDir: dir },
+      ]
+    : [];
   try {
-    paths.push(createRequire(import.meta.url).resolve("satori/layout.wasm"));
+    const resolved = createRequire(import.meta.url).resolve("satori/layout.wasm");
+    candidates.push({ path: resolved, baseDir: path.dirname(resolved) });
   } catch {
     /* not installed */
   }
-  return readFirst(paths, "layout.wasm");
+  return readFirst(candidates, "layout.wasm");
 };
 
 /** Call once before rendering in Node: bundled fonts and the layout engine, both from disk. */
@@ -76,6 +153,7 @@ export function localFontLoader(files: Readonly<Record<string, string>>): FontLo
   return (font) => {
     const p = Object.hasOwn(files, font.file) ? files[font.file] : undefined;
     if (!p) return Promise.reject(new Error(`No local path configured for ${font.file}`));
-    return readFirst([path.resolve(p)], font.file);
+    const resolved = path.resolve(p);
+    return readFirst([{ path: resolved, baseDir: path.dirname(resolved) }], font.file);
   };
 }

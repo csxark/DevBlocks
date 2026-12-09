@@ -2,8 +2,8 @@
   "packages": {
     "core": {
       "files": 33,
-      "size": 14841,
-      "unpackedSize": 52145
+      "size": 15215,
+      "unpackedSize": 53936
     },
     "github": {
       "files": 35,
@@ -17,8 +17,8 @@
     },
     "renderer-svg": {
       "files": 70,
-      "size": 377043,
-      "unpackedSize": 765361
+      "size": 377740,
+      "unpackedSize": 767713
     },
     "react": {
       "files": 30,
@@ -27,8 +27,8 @@
     },
     "cli": {
       "files": 13,
-      "size": 966965,
-      "unpackedSize": 2816825
+      "size": 969691,
+      "unpackedSize": 2828284
     }
   },
   "checks": [

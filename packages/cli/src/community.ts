@@ -1,4 +1,4 @@
-import { lstat, mkdir, unlink } from "node:fs/promises";
+import { lstat, unlink } from "node:fs/promises";
 import path from "node:path";
 import {
   DEFAULT_COMPATIBILITY_ENV,
@@ -44,7 +44,14 @@ import {
   type ComponentEntry,
   type DevBlocksProjectConfig,
 } from "./config.ts";
-import { exists, readSmallText, resolveInside, toPosixRel, writeText } from "./fs-safe.ts";
+import {
+  exists,
+  readSmallText,
+  resolveInside,
+  toPosixRel,
+  UnsafePathError,
+  writeText,
+} from "./fs-safe.ts";
 import type { GlobalOptions, Io } from "./output.ts";
 import { Reporter } from "./output.ts";
 
@@ -112,7 +119,15 @@ export async function readLockfile(root: string): Promise<DevBlocksLockfile> {
 
 export async function writeLockfile(root: string, lockfile: DevBlocksLockfile): Promise<void> {
   const target = await resolveInside(root, LOCKFILE_FILE, "lockfile");
-  await writeText(target, JSON.stringify(lockfile, null, 2) + "\n");
+  await writeText(target, JSON.stringify(lockfile, null, 2) + "\n", undefined, {
+    root,
+    allowedExtensions: [".json"],
+    validate: (text) => {
+      const parsed = lockfileSchema.safeParse(JSON.parse(text));
+      if (!parsed.success)
+        throw new UnsafePathError(`${LOCKFILE_FILE} failed lockfile validation.`);
+    },
+  });
 }
 
 export async function readConfiguredRegistries(
@@ -141,13 +156,22 @@ async function writeConfiguredRegistries(
   registries: ConfiguredRegistrySource[],
 ): Promise<void> {
   const target = await resolveInside(root, REGISTRIES_FILE, "registries config");
-  await writeText(target, JSON.stringify({ version: 1, registries }, null, 2) + "\n");
+  await writeText(target, JSON.stringify({ version: 1, registries }, null, 2) + "\n", undefined, {
+    root,
+    allowedExtensions: [".json"],
+    validate: (text) => {
+      const parsed = configuredRegistriesFileSchema.safeParse(JSON.parse(text));
+      if (!parsed.success)
+        throw new UnsafePathError(`${REGISTRIES_FILE} failed registries config validation.`);
+    },
+  });
 }
 
 async function readCachedIndex(
   root: string,
   registryName: string,
 ): Promise<CachedIndexFile | null> {
+  if (!SLUG_REGEX.test(registryName)) return null;
   const target = await resolveInside(
     root,
     `${REGISTRY_CACHE_DIR}/${registryName}.index.json`,
@@ -170,12 +194,28 @@ async function writeCachedIndex(
   registryName: string,
   payload: CachedIndexFile,
 ): Promise<void> {
+  if (!SLUG_REGEX.test(registryName)) {
+    throw new UnsafePathError(`Invalid registry cache name “${registryName}”.`);
+  }
   const target = await resolveInside(
     root,
     `${REGISTRY_CACHE_DIR}/${registryName}.index.json`,
     "registry cache",
   );
-  await writeText(target, JSON.stringify(payload, null, 2) + "\n", MAX_REGISTRY_INDEX_BYTES + 4096);
+  await writeText(
+    target,
+    JSON.stringify(payload, null, 2) + "\n",
+    MAX_REGISTRY_INDEX_BYTES + 4096,
+    {
+      root,
+      allowedExtensions: [".index.json"],
+      validate: (text) => {
+        const parsed = JSON.parse(text) as CachedIndexFile;
+        const check = validateRegistryIndex(parsed.index);
+        if (!check.valid) throw new UnsafePathError("Refusing to cache an invalid registry index.");
+      },
+    },
+  );
 }
 
 async function removeFileSafe(root: string, relPath: string, label: string): Promise<void> {
@@ -1030,8 +1070,18 @@ export async function addCommunityArtifact(
 
   if (!ctx.opts.dryRun) {
     const manifestTarget = await resolveInside(root, localManifestPath, "community manifest");
-    await mkdir(path.dirname(manifestTarget), { recursive: true });
-    await writeText(manifestTarget, rawText, MAX_MANIFEST_BYTES);
+    await writeText(manifestTarget, rawText, MAX_MANIFEST_BYTES, {
+      root,
+      allowedExtensions: [".manifest.json"],
+      validate: (text) => {
+        const checked = validateManifestJson(text, { expectedSha256: sha256 });
+        if (!checked.valid || !checked.manifest) {
+          throw new UnsafePathError(
+            `Refusing to store invalid community manifest “${manifest.id}”.`,
+          );
+        }
+      },
+    });
     await writeLockfile(root, lockfile);
   }
 
@@ -1137,7 +1187,18 @@ export async function updateCommunityArtifact(
         current.localManifestPath,
         "community manifest",
       );
-      await writeText(manifestTarget, resolved.rawText, MAX_MANIFEST_BYTES);
+      await writeText(manifestTarget, resolved.rawText, MAX_MANIFEST_BYTES, {
+        root,
+        allowedExtensions: [".manifest.json"],
+        validate: (text) => {
+          const checked = validateManifestJson(text, { expectedSha256: resolved.sha256 });
+          if (!checked.valid || !checked.manifest) {
+            throw new UnsafePathError(
+              `Refusing to store invalid community manifest “${current.artifactId}”.`,
+            );
+          }
+        },
+      });
       const lockIdx = lockfile.entries.findIndex((e) => e.artifactId === current.artifactId);
       if (lockIdx >= 0) {
         lockfile.entries[lockIdx] = {
@@ -1160,7 +1221,10 @@ export async function updateCommunityArtifact(
 
   if (!ctx.opts.dryRun && updated.length > 0) {
     await writeLockfile(root, lockfile);
-    await writeText(configTargetPath, serializeConfig(parsedConfig.value));
+    await writeText(configTargetPath, serializeConfig(parsedConfig.value), undefined, {
+      root,
+      allowedExtensions: [".json"],
+    });
   }
 
   ctx.r.json({ ok: blocked.length === 0, dryRun: ctx.opts.dryRun, updated, upToDate, blocked });

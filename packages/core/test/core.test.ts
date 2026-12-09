@@ -28,6 +28,25 @@ describe("@devblocks/core", () => {
     );
     expect(expandTemplate("{title}[  ★ {stars:count}]", { title: "x", stars: 0 })).toBe("x");
     expect(expandTemplate("[since {since}]", { since: "" })).toBe("");
+    expect(expandTemplate("[]", {})).toBe("");
+    expect(expandTemplate("[{stars}]", { stars: 0 })).toBe("");
+    expect(expandTemplate("[{stars}]", {})).toBe("");
+    expect(expandTemplate("unclosed [{name}", { name: "ada" })).toBe("unclosed [ada");
+    expect(expandTemplate("a[b[c]d", { b: "x" })).toBe("ab[cd");
+    expect(expandTemplate("a[{name}[ignored]d", { name: "ada" })).toBe("aada[ignoredd");
+    const longValid = Array.from({ length: 500 }, (_, i) => `{a}[ {b_${i}}]`).join(" ");
+    expect(expandTemplate(longValid, { a: "ok" })).toContain("ok");
+  });
+
+  it("handles adversarial templates in bounded linear time without backtracking", () => {
+    const brackets = "[".repeat(40_000);
+    const escapes = "[\\".repeat(20_000);
+    const braces = `{${"a".repeat(40_000)}`;
+    const started = performance.now();
+    expect(expandTemplate(brackets, {})).toBe(brackets);
+    expect(expandTemplate(escapes, {})).toBe(escapes);
+    expect(expandTemplate(braces, {})).toBe(braces);
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 
   it("resolves bound properties from declarative profile fields", () => {

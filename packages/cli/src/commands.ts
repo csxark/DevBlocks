@@ -391,8 +391,16 @@ export async function init(ctx: Ctx, o: InitOptions): Promise<number> {
     `${toPosixRel(root, outDir)}/`,
   ];
   if (!ctx.opts.dryRun) {
-    await writeText(configPath, serializeConfig(config));
-    if (!keepProfile) await writeText(profilePath, serializeProfile(profile));
+    await writeText(configPath, serializeConfig(config), undefined, {
+      root,
+      allowedExtensions: [".json"],
+    });
+    if (!keepProfile) {
+      await writeText(profilePath, serializeProfile(profile), undefined, {
+        root,
+        allowedExtensions: [".json"],
+      });
+    }
     await mkdir(outDir, { recursive: true });
   }
   if (keepProfile) ctx.r.warn(`Kept your existing ${PROFILE_FILE}.`);
@@ -472,7 +480,12 @@ export async function add(ctx: Ctx, ids: string[]): Promise<number> {
     ctx.r.info("Cancelled.");
     return 1;
   }
-  if (changed && !ctx.opts.dryRun) await writeText(loaded.configPath, serializeConfig(config));
+  if (changed && !ctx.opts.dryRun) {
+    await writeText(loaded.configPath, serializeConfig(config), undefined, {
+      root,
+      allowedExtensions: [".json"],
+    });
+  }
   if (added.length) ctx.r.success(`${ctx.opts.dryRun ? "Would add" : "Added"} ${added.join(", ")}`);
   if (replaced.length)
     ctx.r.success(`${ctx.opts.dryRun ? "Would reset" : "Reset"} ${replaced.join(", ")}`);
@@ -513,7 +526,12 @@ export async function remove(ctx: Ctx, ids: string[]): Promise<number> {
     return 1;
   }
   config.components = config.components.filter((c) => !removed.includes(c.id));
-  if (!ctx.opts.dryRun) await writeText(loaded.configPath, serializeConfig(config));
+  if (!ctx.opts.dryRun) {
+    await writeText(loaded.configPath, serializeConfig(config), undefined, {
+      root,
+      allowedExtensions: [".json"],
+    });
+  }
   await removeCommunityArtifactsFromLockfile(root, removed, ctx.opts.dryRun);
   ctx.r.success(
     `${ctx.opts.dryRun ? "Would remove" : "Removed"} ${removed.join(", ")}. Generated SVGs are left in place.`,
@@ -838,7 +856,12 @@ export async function build(ctx: Ctx): Promise<number> {
         });
         continue;
       }
-      if (!ctx.opts.dryRun) await writeText(target, res.svg, MAX_SVG_BYTES);
+      if (!ctx.opts.dryRun) {
+        await writeText(target, res.svg, MAX_SVG_BYTES, {
+          root,
+          allowedExtensions: [".svg"],
+        });
+      }
       managed.add(file);
       items.push({ id: unit.fileSlug, file, theme: themeId, status: "written", bytes });
       ctx.r.debug(`  ${res.width}×${res.height} · hash ${res.metadata.hash.slice(0, 12)}`);
@@ -854,6 +877,8 @@ export async function build(ctx: Ctx): Promise<number> {
     await writeText(
       manifestPath,
       JSON.stringify({ generator: "devblocks", files: [...managed].sort() }, null, 2) + "\n",
+      undefined,
+      { root, allowedExtensions: [".json"] },
     );
   }
 
@@ -993,7 +1018,7 @@ export async function sync(ctx: Ctx, o: { check: boolean; heading?: string }): P
       return 1;
     }
   }
-  await writeText(readmePath, plan.content);
+  await writeText(readmePath, plan.content, undefined, { root });
   ctx.r.success(
     `${plan.inserted ? "Added a DevBlocks section to" : "Updated the DevBlocks section in"} ${rel}.`,
   );
@@ -1093,7 +1118,15 @@ export async function fetchGithubProfile(
     const validated = githubSnapshotSchema.safeParse(snapshot);
     if (!validated.success) throw new Error("Normalized GitHub snapshot failed validation.");
     if (!ctx.opts.dryRun) {
-      await writeText(target, JSON.stringify(snapshot, null, 2) + "\n", 2_000_000);
+      await writeText(target, JSON.stringify(snapshot, null, 2) + "\n", 2_000_000, {
+        root,
+        allowedExtensions: [".json"],
+        validate: (text) => {
+          const check = githubSnapshotSchema.safeParse(JSON.parse(text));
+          if (!check.success)
+            throw new UnsafePathError("Normalized GitHub snapshot failed validation.");
+        },
+      });
     }
     ctx.r.success(
       `${ctx.opts.dryRun ? "Would save" : "Saved"} ${GITHUB_SNAPSHOT_FILE} (${repos.data.length} public repositories).`,

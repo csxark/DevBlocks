@@ -9,32 +9,94 @@ const isBlank = (v: PropValue | undefined) =>
   (Array.isArray(v) && v.length === 0) ||
   (typeof v === "string" && !v.trim());
 
+const isKeyChar = (code: number) =>
+  (code >= 48 && code <= 57) || // 0-9
+  (code >= 65 && code <= 90) || // A-Z
+  (code >= 97 && code <= 122) || // a-z
+  code === 95; // _
+
 function fill(
   template: string,
   config: ComponentConfiguration,
 ): { text: string; missing: boolean } {
   let missing = false;
-  const text = template.replace(
-    /\{([a-zA-Z0-9_]+)(?::(count))?(?:\|([^}]*))?\}/g,
-    (_m, key: string, fmt: string | undefined, fallback: string | undefined) => {
-      const v = config[key];
-      if (isBlank(v)) {
-        if (fallback === undefined) missing = true;
-        return fallback ?? "";
+  let out = "";
+  let pos = 0;
+  const len = template.length;
+
+  while (pos < len) {
+    const open = template.indexOf("{", pos);
+    if (open === -1) {
+      out += template.slice(pos);
+      break;
+    }
+    out += template.slice(pos, open);
+
+    let k = open + 1;
+    while (k < len && isKeyChar(template.charCodeAt(k))) k += 1;
+    if (k === open + 1) {
+      out += "{";
+      pos = open + 1;
+      continue;
+    }
+
+    const key = template.slice(open + 1, k);
+    let fmt: "count" | undefined;
+    if (template.startsWith(":count", k)) {
+      fmt = "count";
+      k += 6;
+    }
+
+    let fallback: string | undefined;
+    if (k < len && template.charCodeAt(k) === 124 /* | */) {
+      const close = template.indexOf("}", k + 1);
+      if (close === -1) {
+        out += template.slice(open);
+        break;
       }
-      if (fmt === "count" && typeof v === "number") return formatCount(v);
-      return Array.isArray(v) ? v.join(", ") : String(v);
-    },
-  );
-  return { text, missing };
+      fallback = template.slice(k + 1, close);
+      pos = close + 1;
+    } else if (k < len && template.charCodeAt(k) === 125 /* } */) {
+      pos = k + 1;
+    } else {
+      out += template.slice(open, k);
+      pos = k;
+      continue;
+    }
+
+    const v = config[key];
+    if (isBlank(v)) {
+      if (fallback === undefined) missing = true;
+      out += fallback ?? "";
+    } else if (fmt === "count" && typeof v === "number") {
+      out += formatCount(v);
+    } else {
+      out += Array.isArray(v) ? v.join(", ") : String(v);
+    }
+  }
+  return { text: out, missing };
 }
 
-/** Expands a manifest summary template. `[...]` groups vanish when a value inside them is empty or zero. */
+/** Expands a manifest summary template in linear time. `[...]` groups vanish when a value inside them is empty or zero. */
 export function expandTemplate(template: string, config: ComponentConfiguration): string {
-  const withGroups = template.replace(/\[([^\]]*)\]/g, (_m, inner: string) => {
-    const r = fill(inner, config);
-    return r.missing ? "" : r.text;
-  });
+  let withGroups = "";
+  let pos = 0;
+  while (pos < template.length) {
+    const open = template.indexOf("[", pos);
+    if (open === -1) {
+      withGroups += template.slice(pos);
+      break;
+    }
+    const close = template.indexOf("]", open + 1);
+    if (close === -1) {
+      withGroups += template.slice(pos);
+      break;
+    }
+    withGroups += template.slice(pos, open);
+    const r = fill(template.slice(open + 1, close), config);
+    withGroups += r.missing ? "" : r.text;
+    pos = close + 1;
+  }
   return fill(withGroups, config).text;
 }
 
