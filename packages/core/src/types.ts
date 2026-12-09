@@ -203,6 +203,16 @@ export interface DeveloperProfile {
   githubFieldSources?: Partial<Record<SynchronizedProfileField, ProfileValueProvenance>>;
 }
 
+/** Provenance metadata when a playground block comes from an installed community preset or composition. */
+export interface PlaygroundBlockOrigin {
+  artifactId: string;
+  version: string;
+  registryId: string;
+  kind: "component-preset" | "composition";
+  /** Initial declarative preset props kept separate from user overrides. */
+  presetProps?: ComponentConfiguration | undefined;
+}
+
 /** One placed block in a composition (in-memory and localStorage shape). */
 export interface PlaygroundBlock {
   id: string;
@@ -210,6 +220,8 @@ export interface PlaygroundBlock {
   themeId: string;
   /** Overrides only: bound properties missing here follow the profile. */
   config: ComponentConfiguration;
+  /** Optional community origin metadata (purely declarative). */
+  origin?: PlaygroundBlockOrigin | undefined;
 }
 
 /** Portable, serialisable component instance used in JSON exports. */

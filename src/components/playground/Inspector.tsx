@@ -43,6 +43,11 @@ function BlockInspector({ block, component, onUpdate, onClear, onReset, onDuplic
       <div className="border-b p-3">
         <p className="text-xs text-muted-foreground">{component.meta.category}</p>
         <h2 className="truncate font-medium">{component.meta.name}</h2>
+        {block.origin && (
+          <p className="mt-1 truncate font-mono text-[11px] text-primary">
+            {block.origin.kind === "composition" ? "From composition" : "Community preset"} · {block.origin.artifactId} v{block.origin.version}
+          </p>
+        )}
         <div className="mt-3 grid grid-cols-3 gap-1.5">
           <Button size="sm" variant="outline" className="h-9" onClick={() => onReset(block.id)} title="Reset this block's properties"><RotateCcw /> Reset</Button>
           <Button size="sm" variant="outline" className="h-9" onClick={() => onDuplicate(block.id)} title="Duplicate this block"><CopyPlus /> Duplicate</Button>

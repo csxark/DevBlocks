@@ -1,8 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
-import { BookOpen, Boxes, Palette, SquareTerminal } from "lucide-react";
+import { BookOpen, Boxes, Globe, Palette, SquareTerminal } from "lucide-react";
 import { useEffect } from "react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { registry } from "@devblocks/registry";
+import { SAMPLE_COMMUNITY_MANIFESTS, registry } from "@devblocks/registry";
 
 export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const navigate = useNavigate();
@@ -28,7 +28,17 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
             </CommandItem>
           ))}
         </CommandGroup>
+        <CommandGroup heading="Community Presets &amp; Compositions">
+          {SAMPLE_COMMUNITY_MANIFESTS.map((m) => (
+            <CommandItem key={m.id} value={`${m.name} ${m.id} ${m.keywords.join(" ")}`} onSelect={() => go(() => navigate({ to: "/community/$artifactId", params: { artifactId: m.id } }))}>
+              <Globe /> {m.name}
+              <span className="ml-auto text-xs text-muted-foreground">{m.type}</span>
+            </CommandItem>
+          ))}
+        </CommandGroup>
         <CommandGroup heading="Pages">
+          <CommandItem onSelect={() => go(() => navigate({ to: "/community" }))}><Globe /> Community Registry</CommandItem>
+          <CommandItem onSelect={() => go(() => navigate({ to: "/community/submit" }))}><Globe /> Submit Community Artifact</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/playground" }))}><SquareTerminal /> Playground</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/themes" }))}><Palette /> Themes</CommandItem>
           <CommandItem onSelect={() => go(() => navigate({ to: "/docs" }))}><BookOpen /> Documentation</CommandItem>

@@ -73,6 +73,13 @@ function DocsPage() {
         <li className="rounded-md border bg-code-bg px-3 py-2"><span className="text-primary">$</span> devblocks add profile-hero --theme tokyo-night</li>
         <li className="rounded-md border bg-code-bg px-3 py-2"><span className="text-primary">$</span> devblocks build &amp;&amp; devblocks sync</li>
       </ul>
+
+      <h2 className="mt-12 text-xl font-semibold">Community Registry (Declarative Ecosystem)</h2>
+      <p className="mt-2 text-muted-foreground">
+        Browse declarative presets and compositions in the{" "}
+        <Link to="/community" className="text-foreground underline underline-offset-2">Community Registry</Link>, or validate your own JSON manifest on the{" "}
+        <Link to="/community/submit" className="text-foreground underline underline-offset-2">Submit</Link> page. Community artifacts reference only the eight trusted built-in renderers and never execute remote code.
+      </p>
     </div>
   );
 }

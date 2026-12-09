@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "community.open-source-maintainer",
+  "slug": "open-source-maintainer",
+  "name": "Open-Source Maintainer Bundle",
+  "description": "Profile hero paired with maintainer card and 52-week contribution heatmap.",
+  "author": {
+    "name": "DevBlocks Samples",
+    "handle": "devblocks-examples"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "composition",
+  "category": "Community",
+  "keywords": [
+    "maintainer",
+    "open-source",
+    "contributions",
+    "bundle",
+    "composition"
+  ],
+  "preview": {
+    "width": 520,
+    "alt": "Open-source maintainer composition with heatmap",
+    "thumbnailTheme": "catppuccin-mocha"
+  },
+  "docs": {
+    "usage": "Expands into profile-hero, maintainer-card, and contribution-timeline.",
+    "notes": [
+      "All blocks render through trusted built-in DevBlocks renderers.",
+      "Local example manifest only — not a published community package."
+    ]
+  },
+  "compatibility": {
+    "schemaVersion": "1.0.0",
+    "minCoreVersion": "0.1.0",
+    "rendererVersion": "0.1.0",
+    "registryVersion": "0.1.0"
+  },
+  "supportedThemes": "all",
+  "defaultTheme": "catppuccin-mocha",
+  "supportedExportFormats": [
+    "github",
+    "svg",
+    "react"
+  ],
+  "dependencies": [
+    "profile-hero",
+    "maintainer-card",
+    "contribution-timeline"
+  ],
+  "origin": {
+    "registryId": "devblocks-examples",
+    "registryName": "DevBlocks Sample Registry (Local Examples)",
+    "sample": true
+  },
+  "sample": true,
+  "components": [
+    {
+      "renderer": "profile-hero",
+      "label": "Identity",
+      "props": {
+        "background": "bar"
+      }
+    },
+    {
+      "renderer": "maintainer-card",
+      "label": "Maintainer Role",
+      "props": {
+        "role": "Core Maintainer",
+        "showBadge": true
+      }
+    },
+    {
+      "renderer": "contribution-timeline",
+      "label": "Annual Activity",
+      "props": {
+        "weeks": 52,
+        "showLabels": true,
+        "showLegend": true
+      }
+    }
+  ],
+  "layout": {
+    "direction": "vertical",
+    "gap": 16
+  }
+}

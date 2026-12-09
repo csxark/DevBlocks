@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "community.my-starter-composition",
+  "slug": "my-starter-composition",
+  "name": "My Starter Composition",
+  "description": "Starter multi-block declarative composition combining profile-hero and skill-matrix.",
+  "author": {
+    "name": "Your Name",
+    "handle": "your-github-handle"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "composition",
+  "category": "Profile",
+  "keywords": [
+    "starter",
+    "composition",
+    "portfolio"
+  ],
+  "preview": {
+    "width": 520,
+    "alt": "Starter multi-block profile composition",
+    "thumbnailTheme": "nord"
+  },
+  "docs": {
+    "usage": "Validate locally with `devblocks registry validate ./starter-composition` before submitting.",
+    "notes": [
+      "Every component item must reference an allowlisted built-in renderer."
+    ]
+  },
+  "compatibility": {
+    "schemaVersion": "1.0.0",
+    "minCoreVersion": "0.1.0",
+    "rendererVersion": "0.1.0",
+    "registryVersion": "0.1.0"
+  },
+  "supportedThemes": "all",
+  "defaultTheme": "nord",
+  "supportedExportFormats": [
+    "github",
+    "svg",
+    "react"
+  ],
+  "dependencies": [
+    "profile-hero",
+    "skill-matrix"
+  ],
+  "origin": {
+    "registryId": "community-starter"
+  },
+  "components": [
+    {
+      "renderer": "profile-hero",
+      "label": "Introduction",
+      "props": {
+        "background": "bar"
+      }
+    },
+    {
+      "renderer": "skill-matrix",
+      "label": "Skills",
+      "props": {
+        "layout": "pills",
+        "showIcons": true
+      }
+    }
+  ],
+  "layout": {
+    "direction": "vertical",
+    "gap": 16
+  }
+}

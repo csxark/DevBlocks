@@ -12,6 +12,17 @@ export { mockStats } from "./manifests/developer-stats.ts";
 export { TEMPLATE_RENDERERS } from "./spec.ts";
 export { toManifestJson, type ManifestJson };
 
+// Phase 4A: Declarative Community Registry exports
+export * from "./types/index.ts";
+export * from "./built-in/index.ts";
+export * from "./schemas/index.ts";
+export * from "./compatibility/index.ts";
+export * from "./validation/index.ts";
+export * from "./discovery/index.ts";
+export * from "./client/index.ts";
+export * from "./community/index.ts";
+export * from "./catalog/index.ts";
+
 /** Plain JSON manifests of every built-in component. */
 export const manifests = (): ManifestJson[] => registry.map(toManifestJson);
 

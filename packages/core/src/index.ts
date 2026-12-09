@@ -29,4 +29,5 @@ export { renderMarkdown, altText, svgFilename } from "./exports/markdown.ts";
 export { renderReact, propToJsx, pascal } from "./exports/react-code.ts";
 export { assetFileNames } from "./exports/asset-names.ts";
 export { DevBlocksError } from "./errors.ts";
+export { CORE_VERSION, REGISTRY_SCHEMA_VERSION } from "./version.ts";
 export const EXPORT_TARGETS = ["github", "svg", "react"] as const;

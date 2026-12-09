@@ -23,7 +23,8 @@
     "build": "node ../../scripts/build-packages.mjs registry"
   },
   "dependencies": {
-    "@devblocks/core": "0.1.0"
+    "@devblocks/core": "0.1.0",
+    "zod": "^4.6.7"
   },
   "keywords": [
     "devblocks",

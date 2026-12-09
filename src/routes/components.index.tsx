@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { PackageSearch, Search } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,19 @@ function RegistryPage() {
           {results.map((c) => <ComponentCard key={c.meta.slug} component={c} />)}
         </div>
       )}
+
+      <div className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-6">
+        <div>
+          <h2 className="font-semibold">Community Presets &amp; Compositions</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Explore declarative community presets and multi-block compositions built on these eight trusted renderers.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm"><Link to="/community/submit">Contribute manifest</Link></Button>
+          <Button asChild size="sm"><Link to="/community">Browse Community Registry</Link></Button>
+        </div>
+      </div>
     </div>
   );
 }

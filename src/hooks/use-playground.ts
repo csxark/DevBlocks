@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PlaygroundBlock, PropValue } from "@devblocks/core";
-import { getComponent } from "@devblocks/registry";
-import { defaultThemeId } from "@devblocks/core";
+import { getComponent, resolveTrustedRenderer, type CommunityArtifactManifest } from "@devblocks/registry";
+import { defaultThemeId, getTheme } from "@devblocks/core";
 import * as C from "@/playground/composition";
 
 export const LIBRARY_KEY = "devblocks.compositions.v2";
@@ -58,6 +58,50 @@ export function usePlayground() {
     change((bs) => C.addBlock(bs, b));
     setSelectedId(b.id);
   }, [change]);
+  const addCommunityArtifact = useCallback((manifest: CommunityArtifactManifest, themeOverride?: string) => {
+    const fallbackTheme = themeOverride ?? manifest.defaultTheme ?? defaultThemeId;
+    const newBlocks: PlaygroundBlock[] = [];
+    if (manifest.type === "component-preset") {
+      const target = resolveTrustedRenderer(manifest.renderer);
+      if (!target) return 0;
+      newBlocks.push({
+        id: C.newId(),
+        slug: target.meta.slug,
+        themeId: getTheme(fallbackTheme).id,
+        config: { ...structuredClone(target.defaults), ...structuredClone(manifest.props) },
+        origin: {
+          artifactId: manifest.id,
+          version: manifest.version,
+          registryId: manifest.origin.registryId,
+          kind: "component-preset",
+          presetProps: structuredClone(manifest.props),
+        },
+      });
+    } else {
+      for (const item of manifest.components) {
+        const target = resolveTrustedRenderer(item.renderer);
+        if (!target) continue;
+        const itemTheme = themeOverride ?? item.theme ?? manifest.defaultTheme ?? defaultThemeId;
+        newBlocks.push({
+          id: C.newId(),
+          slug: target.meta.slug,
+          themeId: getTheme(itemTheme).id,
+          config: { ...structuredClone(target.defaults), ...structuredClone(item.props) },
+          origin: {
+            artifactId: manifest.id,
+            version: manifest.version,
+            registryId: manifest.origin.registryId,
+            kind: "composition",
+            presetProps: structuredClone(item.props),
+          },
+        });
+      }
+    }
+    if (!newBlocks.length) return 0;
+    change((bs) => newBlocks.reduce((acc, blk) => C.addBlock(acc, blk), bs));
+    setSelectedId(newBlocks[0]!.id);
+    return newBlocks.length;
+  }, [change]);
   const remove = useCallback((id: string) => {
     const bs = historyRef.current.present;
     change((x) => C.removeBlock(x, id));
@@ -69,8 +113,10 @@ export function usePlayground() {
   const clear = useCallback((id: string, key: string) => change((bs) => C.clearProp(bs, id, key)), [change]);
   const reset = useCallback((id: string) => change((bs) => {
     const b = bs.find((x) => x.id === id);
-    const d = b ? getComponent(b.slug)?.defaults : undefined;
-    return d ? C.resetBlock(bs, id, d) : bs;
+    const base = b ? getComponent(b.slug)?.defaults : undefined;
+    if (!base) return bs;
+    const d = b?.origin?.presetProps ? { ...base, ...b.origin.presetProps } : base;
+    return C.resetBlock(bs, id, d);
   }), [change]);
   const setTheme = useCallback((id: string, t: string) => change((bs) => C.setBlockTheme(bs, id, t)), [change]);
   const setAllThemes = useCallback((t: string) => change((bs) => C.setAllThemes(bs, t)), [change]);
@@ -118,7 +164,7 @@ export function usePlayground() {
     ready: library !== null, blocks, selectedId, selected,
     canUndo: history.past.length > 0, canRedo: history.future.length > 0,
     compositions: library?.compositions ?? [], active,
-    add, remove, duplicate, move, update, clear, reset, setTheme, setAllThemes, select: setSelectedId,
+    add, addCommunityArtifact, remove, duplicate, move, update, clear, reset, setTheme, setAllThemes, select: setSelectedId,
     resetComposition, clearComposition, undo, redo,
     switchTo, createComposition, renameComposition, deleteComposition,
   };

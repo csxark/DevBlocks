@@ -11,6 +11,22 @@ import {
 import { exists, MAX_SVG_BYTES, readSmallText, resolveInside, toPosixRel, UnsafePathError, writeText } from "./fs-safe.ts";
 import type { GlobalOptions, Io } from "./output.ts";
 import { Reporter } from "./output.ts";
+import {
+  addCommunityArtifact,
+  expandProjectComponentsOffline,
+  inspectArtifact,
+  isCommunitySpecifier,
+  listCommunity,
+  readLockfile,
+  registryAdd,
+  registryList,
+  registryRemove,
+  registryUpdate,
+  registryValidateDir,
+  removeCommunityArtifactsFromLockfile,
+  searchCommunity,
+  updateCommunityArtifact,
+} from "./community.ts";
 import { planReadmeSync } from "./readme.ts";
 import { createGithubRestProvider, GITHUB_CACHE_TTL_MS, makeGithubSnapshot, githubSnapshotSchema, type GithubSnapshot } from "@devblocks/github";
 
@@ -75,29 +91,65 @@ export async function validateProject(p: Project): Promise<Issue[]> {
   if (!config.components.length) add("warning", "components", "No components configured. Run `devblocks add <component>`.");
   if (!config.components.some((c) => c.enabled) && config.components.length) add("warning", "components", "Every component is disabled, so build will produce no files.");
   const seen = new Set<string>();
-  config.components.forEach((entry, i) => {
+  for (const [i, entry] of config.components.entries()) {
     const where = `components[${i}] (${entry.id})`;
     const comp = resolveComponent(entry.id);
-    if (!comp) { add("error", where, `Unknown component “${entry.id}”.${suggest(entry.id)}`); return; }
-    if (entry.id !== comp.meta.slug) add("warning", where, `Use the slug “${comp.meta.slug}” instead of “${entry.id}”.`);
-    if (seen.has(comp.meta.slug)) add("warning", where, `“${comp.meta.slug}” appears more than once; its files will be numbered (-2, -3).`);
-    seen.add(comp.meta.slug);
-    const themeId = entry.theme ?? config.theme;
-    if (entry.theme !== undefined && !themeIds().includes(entry.theme)) add("error", `${where}.theme`, `Unknown theme “${entry.theme}”.`);
-    else if (!supportsTheme(comp, themeId)) add("warning", `${where}.theme`, `${comp.meta.name} does not list support for “${themeId}”.`);
-    if (!comp.meta.targets.includes("svg")) add("error", where, `${comp.meta.name} has no SVG output.`);
-    const keys = new Set(comp.properties.map((x) => x.key));
-    for (const k of Object.keys(entry.props)) if (!keys.has(k)) add("warning", `${where}.props.${k}`, `${comp.meta.name} has no property “${k}”; it will be ignored. Known: ${[...keys].join(", ")}.`);
-    if (!entry.enabled) return;
-    const resolved = resolveConfig(comp, entry.props, profile);
-    for (const prop of comp.properties) {
-      const issue = validateValue(prop, resolved[prop.key]);
-      if (!issue) continue;
-      const fromProfile = prop.bind && entry.props[prop.key] === undefined;
-      const hint = fromProfile ? ` Set it in ${config.profile} (${prop.bind!.label}) or in props.${prop.key}.` : "";
-      add(issue.severity, `${where}.props.${prop.key}`, issue.message + hint);
+    if (comp) {
+      if (entry.id !== comp.meta.slug) add("warning", where, `Use the slug “${comp.meta.slug}” instead of “${entry.id}”.`);
+      if (seen.has(comp.meta.slug)) add("warning", where, `“${comp.meta.slug}” appears more than once; its files will be numbered (-2, -3).`);
+      seen.add(comp.meta.slug);
+      const themeId = entry.theme ?? config.theme;
+      if (entry.theme !== undefined && !themeIds().includes(entry.theme)) add("error", `${where}.theme`, `Unknown theme “${entry.theme}”.`);
+      else if (!supportsTheme(comp, themeId)) add("warning", `${where}.theme`, `${comp.meta.name} does not list support for “${themeId}”.`);
+      if (!comp.meta.targets.includes("svg")) add("error", where, `${comp.meta.name} has no SVG output.`);
+      const keys = new Set(comp.properties.map((x) => x.key));
+      for (const k of Object.keys(entry.props)) if (!keys.has(k)) add("warning", `${where}.props.${k}`, `${comp.meta.name} has no property “${k}”; it will be ignored. Known: ${[...keys].join(", ")}.`);
+      if (!entry.enabled) continue;
+      const resolved = resolveConfig(comp, entry.props, profile);
+      for (const prop of comp.properties) {
+        const issue = validateValue(prop, resolved[prop.key]);
+        if (!issue) continue;
+        const fromProfile = prop.bind && entry.props[prop.key] === undefined;
+        const hint = fromProfile ? ` Set it in ${config.profile} (${prop.bind!.label}) or in props.${prop.key}.` : "";
+        add(issue.severity, `${where}.props.${prop.key}`, issue.message + hint);
+      }
+      continue;
     }
-  });
+
+    if (!isCommunitySpecifier(entry.id)) {
+      add("error", where, `Unknown component “${entry.id}”.${suggest(entry.id)}`);
+      continue;
+    }
+
+    if (seen.has(entry.id)) add("warning", where, `“${entry.id}” appears more than once; its files will be numbered (-2, -3).`);
+    seen.add(entry.id);
+
+    const expanded = await expandProjectComponentsOffline(root, { ...config, components: [entry] }, resolveComponent);
+    for (const iss of expanded.issues) add(iss.severity, where, iss.message);
+    if (entry.theme !== undefined && !themeIds().includes(entry.theme)) {
+      add("error", `${where}.theme`, `Unknown theme “${entry.theme}”.`);
+    }
+    if (expanded.units.length > 0) {
+      const unionKeys = new Set(expanded.units.flatMap((u) => u.component.properties.map((x) => x.key)));
+      for (const k of Object.keys(entry.props)) {
+        if (!unionKeys.has(k)) {
+          add("warning", `${where}.props.${k}`, `${entry.id} has no property “${k}”; it will be ignored.`);
+        }
+      }
+    }
+    if (!entry.enabled) continue;
+    for (const unit of expanded.units) {
+      if (!themeIds().includes(unit.themeId)) add("error", `${where}.theme`, `Unknown theme “${unit.themeId}”.`);
+      const resolved = resolveConfig(unit.component, unit.props, profile);
+      for (const prop of unit.component.properties) {
+        const issue = validateValue(prop, resolved[prop.key]);
+        if (!issue) continue;
+        const fromProfile = prop.bind && unit.props[prop.key] === undefined;
+        const hint = fromProfile ? ` Set it in ${config.profile} (${prop.bind!.label}) or in props.${prop.key}.` : "";
+        add(issue.severity, `${where}.props.${prop.key}`, issue.message + hint);
+      }
+    }
+  }
   if (!profile.displayName.trim()) add("warning", "profile.displayName", `Your display name is empty. Add it to ${config.profile}.`);
   if (!profile.username.trim()) add("warning", "profile.username", `Your GitHub username is empty. Add it to ${config.profile}.`);
   return issues;
@@ -168,19 +220,28 @@ export async function add(ctx: Ctx, ids: string[]): Promise<number> {
   if (!loaded.ok) { loaded.errors.forEach((e) => ctx.r.error(e)); return 1; }
   const config = loaded.config;
   const added: string[] = [], skipped: string[] = [], replaced: string[] = [];
+  let hasBuiltInChange = false;
   for (const id of ids) {
     const comp = resolveComponent(id);
+    if (!comp && isCommunitySpecifier(id)) {
+      const res = await addCommunityArtifact(ctx, root, config, id);
+      if (!res.ok) return 1;
+      if (res.added) added.push(res.added);
+      if (res.replaced) replaced.push(res.replaced);
+      if (res.skipped) skipped.push(res.skipped);
+      continue;
+    }
     if (!comp) { ctx.r.error(`Unknown component “${id}”.${suggest(id)}`); return 1; }
     const slug = comp.meta.slug;
     const idx = config.components.findIndex((c) => c.id === slug);
     if (idx >= 0 && !ctx.opts.overwrite) { skipped.push(slug); ctx.r.warn(`${slug} is already installed; skipped (pass --overwrite to reset its settings).`); continue; }
-    if (idx >= 0) { config.components[idx] = { id: slug, enabled: true, props: {} }; replaced.push(slug); }
-    else if (!added.includes(slug)) { config.components.push({ id: slug, enabled: true, props: {} }); added.push(slug); }
+    if (idx >= 0) { config.components[idx] = { id: slug, enabled: true, props: {} }; replaced.push(slug); hasBuiltInChange = true; }
+    else if (!added.includes(slug)) { config.components.push({ id: slug, enabled: true, props: {} }); added.push(slug); hasBuiltInChange = true; }
     ctx.r.step(`${comp.meta.name} ${ctx.r.c.dim(`v${comp.meta.version}`)} — outputs: ${comp.meta.targets.join(", ")}; dependencies: ${comp.meta.dependencies.join(", ") || "none"}`);
   }
   if (config.components.length > MAX_COMPONENTS) { ctx.r.error(`A project can hold at most ${MAX_COMPONENTS} components.`); return 1; }
   const changed = added.length + replaced.length > 0;
-  if (changed && !(await confirm(ctx, `Add ${[...added, ...replaced].join(", ")} to ${CONFIG_FILE}?`, true))) { ctx.r.info("Cancelled."); return 1; }
+  if (hasBuiltInChange && !(await confirm(ctx, `Add ${[...added, ...replaced].join(", ")} to ${CONFIG_FILE}?`, true))) { ctx.r.info("Cancelled."); return 1; }
   if (changed && !ctx.opts.dryRun) await writeText(loaded.configPath, serializeConfig(config));
   if (added.length) ctx.r.success(`${ctx.opts.dryRun ? "Would add" : "Added"} ${added.join(", ")}`);
   if (replaced.length) ctx.r.success(`${ctx.opts.dryRun ? "Would reset" : "Reset"} ${replaced.join(", ")}`);
@@ -193,7 +254,12 @@ export async function remove(ctx: Ctx, ids: string[]): Promise<number> {
   const loaded = await loadConfig(root);
   if (!loaded.ok) { loaded.errors.forEach((e) => ctx.r.error(e)); return 1; }
   const config = loaded.config;
-  const targets = ids.map((id) => resolveComponent(id)?.meta.slug ?? id);
+  const targets = ids.map((id) => {
+    const builtIn = resolveComponent(id)?.meta.slug;
+    if (builtIn) return builtIn;
+    const colon = id.indexOf(":");
+    return colon > 0 ? id.slice(colon + 1) : id;
+  });
   const missing = targets.filter((t) => !config.components.some((c) => c.id === t));
   for (const m of missing) ctx.r.warn(`${m} is not installed.`);
   const removed = targets.filter((t) => !missing.includes(t));
@@ -201,6 +267,7 @@ export async function remove(ctx: Ctx, ids: string[]): Promise<number> {
   if (!(await confirm(ctx, `Remove ${removed.join(", ")} from ${CONFIG_FILE}?`, true))) { ctx.r.info("Cancelled."); return 1; }
   config.components = config.components.filter((c) => !removed.includes(c.id));
   if (!ctx.opts.dryRun) await writeText(loaded.configPath, serializeConfig(config));
+  await removeCommunityArtifactsFromLockfile(root, removed, ctx.opts.dryRun);
   ctx.r.success(`${ctx.opts.dryRun ? "Would remove" : "Removed"} ${removed.join(", ")}. Generated SVGs are left in place.`);
   ctx.r.json({ ok: true, dryRun: ctx.opts.dryRun, removed, components: config.components.map((c) => c.id) });
   return 0;
@@ -208,14 +275,52 @@ export async function remove(ctx: Ctx, ids: string[]): Promise<number> {
 
 // ───────────────────────── list ─────────────────────────
 
-export async function list(ctx: Ctx, o: { installed: boolean }): Promise<number> {
+export async function list(ctx: Ctx, o: { installed: boolean; community?: boolean }): Promise<number> {
+  if (o.community) return listCommunity(ctx);
   let rows = registry.map(toManifest);
-  let installed: { id: string; enabled: boolean; theme?: string | undefined }[] | null = null;
+  let installed: { id: string; enabled: boolean; theme?: string | undefined; type?: string | undefined; version?: string | undefined }[] | null = null;
   if (o.installed) {
-    const loaded = await loadConfig(path.resolve(ctx.opts.cwd));
+    const root = path.resolve(ctx.opts.cwd);
+    const loaded = await loadConfig(root);
     if (!loaded.ok) { loaded.errors.forEach((e) => ctx.r.error(e)); return 1; }
-    installed = loaded.config.components.map((c) => ({ id: c.id, enabled: c.enabled, theme: c.theme ?? loaded.config.theme }));
-    rows = installed.flatMap((i) => { const c = resolveComponent(i.id); return c ? [toManifest(c)] : []; });
+    const lockfile = await readLockfile(root);
+    const lockMap = new Map(lockfile.entries.map((e) => [e.artifactId, e]));
+    installed = loaded.config.components.map((c) => {
+      const locked = lockMap.get(c.id);
+      return {
+        id: c.id,
+        enabled: c.enabled,
+        theme: c.theme ?? loaded.config.theme,
+        ...(locked ? { type: locked.type, version: locked.version } : {}),
+      };
+    });
+    rows = installed.flatMap((i) => {
+      const c = resolveComponent(i.id);
+      if (c) return [toManifest(c)];
+      const locked = lockMap.get(i.id);
+      if (locked) {
+        return [{
+          id: locked.artifactId,
+          slug: locked.artifactId,
+          name: locked.artifactId,
+          description: `Installed community ${locked.type} from ${locked.registryId}`,
+          category: "Community",
+          version: locked.version,
+          tags: [],
+          targets: ["github", "svg", "react"],
+          themes: themes.map((t) => t.id),
+          dependencies: [],
+          license: "See lockfile",
+          author: locked.registryId,
+          defaults: {},
+          properties: [],
+          preview: { width: 520, alt: locked.artifactId },
+          summary: { title: locked.artifactId },
+          docs: { usage: "", notes: [] },
+        }];
+      }
+      return [];
+    });
   }
   if (ctx.opts.json) { ctx.r.json(o.installed ? { installed } : { components: rows.map(({ defaults: _d, properties: _p, docs: _x, ...m }) => m) }); return 0; }
   if (!rows.length) { ctx.r.info(o.installed ? "No components installed. Run `devblocks add <component>`." : "No components."); return 0; }
@@ -339,32 +444,34 @@ export async function build(ctx: Ctx): Promise<number> {
 
   const enabled = p.config.components.filter((c) => c.enabled);
   const skipped = p.config.components.filter((c) => !c.enabled).map((c) => c.id);
-  const files = assetFileNames(enabled.map((c) => resolveComponent(c.id)!.meta.slug));
+  const expanded = await expandProjectComponentsOffline(root, { ...p.config, components: enabled }, resolveComponent);
+  const units = expanded.units;
+  const files = assetFileNames(units.map((u) => u.fileSlug));
   const items: BuildItem[] = skipped.map((id) => ({ id, file: "", theme: "", status: "skipped" as const, message: "disabled" }));
-  for (const [i, entry] of enabled.entries()) {
-    const comp = resolveComponent(entry.id)!;
+  for (const [i, unit] of units.entries()) {
+    const comp = unit.component;
     const file = files[i]!;
-    const themeId = entry.theme ?? p.config.theme;
-    ctx.r.step(`[${i + 1}/${enabled.length}] ${comp.meta.slug} ${ctx.r.c.dim(`(${themeId})`)}`);
+    const themeId = unit.themeId;
+    ctx.r.step(`[${i + 1}/${units.length}] ${unit.entryId}${unit.artifactType === "composition" ? ` → ${comp.meta.slug}` : ""} ${ctx.r.c.dim(`(${themeId})`)}`);
     try {
-      const res = await renderToSvg(comp.meta.slug, entry.props, p.profile, getTheme(themeId));
+      const res = await renderToSvg(comp.meta.slug, unit.props, p.profile, getTheme(themeId));
       for (const issue of res.validation.issues) ctx.r.warn(`${comp.meta.slug}: ${issue.message}`);
       const bytes = Buffer.byteLength(res.svg);
       if (bytes > MAX_SVG_BYTES) throw new Error(`SVG is ${bytes} bytes, above the ${MAX_SVG_BYTES} byte limit.`);
       const target = await resolveInside(root, `${p.config.output.directory}/${file}`, "output file");
       const prev = await readSmallText(target, MAX_SVG_BYTES).catch(() => null);
-      if (prev === res.svg) { items.push({ id: comp.meta.slug, file, theme: themeId, status: "unchanged", bytes }); managed.add(file); continue; }
+      if (prev === res.svg) { items.push({ id: unit.fileSlug, file, theme: themeId, status: "unchanged", bytes }); managed.add(file); continue; }
       if (prev !== null && !managed.has(file) && !ctx.opts.overwrite) {
-        items.push({ id: comp.meta.slug, file, theme: themeId, status: "failed", message: `${file} exists and was not made by DevBlocks; pass --overwrite to replace it.` });
+        items.push({ id: unit.fileSlug, file, theme: themeId, status: "failed", message: `${file} exists and was not made by DevBlocks; pass --overwrite to replace it.` });
         continue;
       }
       if (!ctx.opts.dryRun) await writeText(target, res.svg, MAX_SVG_BYTES);
       managed.add(file);
-      items.push({ id: comp.meta.slug, file, theme: themeId, status: "written", bytes });
+      items.push({ id: unit.fileSlug, file, theme: themeId, status: "written", bytes });
       ctx.r.debug(`  ${res.width}×${res.height} · hash ${res.metadata.hash.slice(0, 12)}`);
     } catch (e) {
       const message = e instanceof RenderError || e instanceof UnsafePathError || e instanceof Error ? e.message : String(e);
-      items.push({ id: comp.meta.slug, file, theme: themeId, status: "failed", message });
+      items.push({ id: unit.fileSlug, file, theme: themeId, status: "failed", message });
     }
   }
   if (!ctx.opts.dryRun && items.some((i) => i.status === "written" || i.status === "unchanged")) {
@@ -382,7 +489,7 @@ export async function build(ctx: Ctx): Promise<number> {
   }
   const svgs = items.filter((i) => i.status === "written" || i.status === "unchanged").length;
   const warnings = issues.filter((i) => i.severity === "warning").length;
-  ctx.r.info(`\n${enabled.length} processed · ${svgs} SVG${svgs === 1 ? "" : "s"} · ${items.filter((i) => i.status === "written").length} written · ${skipped.length} skipped · ${warnings} warnings · ${failed.length} errors · ${ms} ms`);
+  ctx.r.info(`\n${units.length} processed · ${svgs} SVG${svgs === 1 ? "" : "s"} · ${items.filter((i) => i.status === "written").length} written · ${skipped.length} skipped · ${warnings} warnings · ${failed.length} errors · ${ms} ms`);
   ctx.r.json({ ok: failed.length === 0, dryRun: ctx.opts.dryRun, outputDirectory: rel, items, durationMs: ms, issues });
   return failed.length ? 1 : 0;
 }
@@ -401,15 +508,17 @@ export async function sync(ctx: Ctx, o: { check: boolean; heading?: string }): P
     outDir = await resolveInside(root, p.config.output.directory, "output.directory");
   } catch (e) { ctx.r.error((e as Error).message); return 1; }
 
-  const enabled = p.config.components.filter((c) => c.enabled && resolveComponent(c.id));
-  const files = assetFileNames(enabled.map((c) => resolveComponent(c.id)!.meta.slug));
+  const enabled = p.config.components.filter((c) => c.enabled);
+  const expanded = await expandProjectComponentsOffline(root, { ...p.config, components: enabled }, resolveComponent);
+  const units = expanded.units;
+  const files = assetFileNames(units.map((u) => u.fileSlug));
   const relDir = path.relative(path.dirname(readmePath), outDir).split(path.sep).join("/") || ".";
   const lines: string[] = [];
-  for (const [i, entry] of enabled.entries()) {
-    const comp = resolveComponent(entry.id)!;
-    const theme = getTheme(entry.theme ?? p.config.theme);
+  for (const [i, unit] of units.entries()) {
+    const comp = unit.component;
+    const theme = getTheme(unit.themeId);
     if (!(await exists(path.join(outDir, files[i]!)))) ctx.r.warn(`${relDir}/${files[i]} does not exist yet. Run \`devblocks build\`.`);
-    lines.push(renderMarkdown(comp, resolveConfig(comp, entry.props, p.profile), theme, `./${relDir}/${files[i]}`.replace(/^\.\/\.\//, "./")), "");
+    lines.push(renderMarkdown(comp, resolveConfig(comp, unit.props, p.profile), theme, `./${relDir}/${files[i]}`.replace(/^\.\/\.\//, "./")), "");
   }
   let existing: string | null;
   try { existing = await readSmallText(readmePath); } catch (e) { ctx.r.error((e as Error).message); return 1; }
@@ -580,3 +689,14 @@ export async function inspectGithubProfile(ctx: Ctx): Promise<number> {
     return 1;
   }
 }
+
+export {
+  inspectArtifact,
+  registryAdd,
+  registryList,
+  registryRemove,
+  registryUpdate,
+  registryValidateDir,
+  searchCommunity,
+  updateCommunityArtifact,
+};

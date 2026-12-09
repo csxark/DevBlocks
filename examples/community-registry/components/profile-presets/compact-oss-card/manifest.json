@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "community.compact-oss-card",
+  "slug": "compact-oss-card",
+  "name": "Compact OSS Card",
+  "description": "Streamlined Tokyo Night project showcase card tailored for active open-source repositories.",
+  "author": {
+    "name": "DevBlocks Samples",
+    "handle": "devblocks-examples"
+  },
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "type": "component-preset",
+  "category": "Projects",
+  "keywords": [
+    "project",
+    "oss",
+    "compact",
+    "tokyo-night",
+    "repo"
+  ],
+  "preview": {
+    "width": 480,
+    "alt": "Compact open-source project showcase card",
+    "thumbnailTheme": "tokyo-night"
+  },
+  "docs": {
+    "usage": "Local example preset for project-showcase in compact layout.",
+    "notes": [
+      "Uses the trusted built-in project-showcase renderer.",
+      "Local example manifest only — not a published community package."
+    ]
+  },
+  "compatibility": {
+    "schemaVersion": "1.0.0",
+    "minCoreVersion": "0.1.0",
+    "rendererVersion": "0.1.0",
+    "registryVersion": "0.1.0"
+  },
+  "supportedThemes": "all",
+  "defaultTheme": "tokyo-night",
+  "theme": "tokyo-night",
+  "supportedExportFormats": [
+    "github",
+    "svg",
+    "react"
+  ],
+  "dependencies": [
+    "project-showcase"
+  ],
+  "origin": {
+    "registryId": "devblocks-examples",
+    "registryName": "DevBlocks Sample Registry (Local Examples)",
+    "sample": true
+  },
+  "sample": true,
+  "renderer": "project-showcase",
+  "props": {
+    "layout": "compact",
+    "status": "Active"
+  }
+}

@@ -1,0 +1,32 @@
+name: Validate Community Registry
+
+on:
+  pull_request:
+    paths:
+      - "examples/community-registry/**"
+      - "packages/registry/**"
+  push:
+    branches: [main]
+    paths:
+      - "examples/community-registry/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run build:packages
+      - run: bun run build:cli
+      - name: Validate example registry bundle
+        run: node packages/cli/dist/devblocks.mjs registry validate ./examples/community-registry
+      - name: Validate starter preset template
+        run: node packages/cli/dist/devblocks.mjs registry validate ./examples/community-registry/starter-preset
+      - name: Validate starter composition template
+        run: node packages/cli/dist/devblocks.mjs registry validate ./examples/community-registry/starter-composition
+      - name: Run registry & security unit tests
+        run: bunx vitest run packages/registry packages/core/test/boundaries.test.ts

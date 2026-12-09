@@ -2,7 +2,8 @@ import { ArrowDown, ArrowUp, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getComponent, registry } from "@devblocks/registry";
+import { useInstalledCommunity } from "@/community/store";
+import { getComponent, registry, type CommunityArtifactManifest } from "@devblocks/registry";
 import { filterComponents } from "@devblocks/registry";
 import type { PlaygroundBlock } from "@devblocks/core";
 
@@ -10,12 +11,20 @@ interface Props {
   blocks: PlaygroundBlock[];
   selectedId: string | null;
   onAdd: (slug: string) => void;
+  onAddCommunity?: ((manifest: CommunityArtifactManifest) => void) | undefined;
   onSelect: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
 }
 
-export function LibraryPanel({ blocks, selectedId, onAdd, onSelect, onMove }: Props) {
+export function LibraryPanel({ blocks, selectedId, onAdd, onAddCommunity, onSelect, onMove }: Props) {
   const [q, setQ] = useState("");
+  const installedCommunity = useInstalledCommunity();
+  const filteredCommunity = installedCommunity.filter((item) => {
+    const query = q.trim().toLowerCase();
+    if (!query) return true;
+    const m = item.manifest;
+    return `${m.name} ${m.id} ${m.category} ${m.keywords.join(" ")}`.toLowerCase().includes(query);
+  });
   const results = filterComponents(registry, { q, category: "all", sort: "name" });
   const grouped = results.reduce<Record<string, typeof results>>((acc, c) => { (acc[c.meta.category] ??= []).push(c); return acc; }, {});
   return (
@@ -45,7 +54,23 @@ export function LibraryPanel({ blocks, selectedId, onAdd, onSelect, onMove }: Pr
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {results.length === 0 && <p className="text-sm text-muted-foreground">No components found.</p>}
+        {filteredCommunity.length > 0 && onAddCommunity && (
+          <div className="mb-4">
+            <p className="mb-1 px-1 text-[11px] font-medium text-primary">Community (Installed)</p>
+            {filteredCommunity.map((item) => (
+              <button
+                key={item.manifest.id}
+                onClick={() => onAddCommunity(item.manifest)}
+                className="group flex w-full items-center justify-between gap-2 rounded-md px-2 py-2.5 text-left text-sm hover:bg-accent md:py-1.5"
+                aria-label={`Add ${item.manifest.name}`}
+              >
+                <span className="truncate">{item.manifest.name}</span>
+                <Plus className="size-3.5 shrink-0 text-muted-foreground group-hover:text-primary" />
+              </button>
+            ))}
+          </div>
+        )}
+        {results.length === 0 && filteredCommunity.length === 0 && <p className="text-sm text-muted-foreground">No components found.</p>}
         {Object.entries(grouped).map(([cat, items]) => (
           <div key={cat} className="mb-3">
             <p className="mb-1 px-1 text-[11px] text-muted-foreground">{cat}</p>

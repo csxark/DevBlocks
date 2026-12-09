@@ -7,10 +7,15 @@ import { Inspector } from "@/components/playground/Inspector";
 import { LibraryPanel } from "@/components/playground/LibraryPanel";
 import { PlaygroundToolbar } from "@/components/playground/PlaygroundToolbar";
 import { usePlayground } from "@/hooks/use-playground";
+import { findCommunityManifestSync, resolveCommunityManifest } from "@/community/store";
 import { getComponent } from "@devblocks/registry";
 import { getTheme } from "@devblocks/core";
 
-const schema = z.object({ component: z.string().optional(), theme: z.string().optional() });
+const schema = z.object({
+  component: z.string().optional(),
+  community: z.string().optional(),
+  theme: z.string().optional(),
+});
 
 export const Route = createFileRoute("/playground")({
   validateSearch: schema,
@@ -47,8 +52,24 @@ function PlaygroundPage() {
   useEffect(() => {
     if (!pg.ready || handled.current) return;
     handled.current = true;
-    if (!search.component && !search.theme) return;
-    if (search.component && getComponent(search.component)) {
+    if (!search.component && !search.community && !search.theme) return;
+    if (search.community) {
+      const themeArg = search.theme ? getTheme(search.theme).id : undefined;
+      const syncManifest = findCommunityManifestSync(search.community);
+      if (syncManifest) {
+        pg.addCommunityArtifact(syncManifest, themeArg);
+        toast.success(`Added ${syncManifest.name}`);
+      } else {
+        void resolveCommunityManifest(search.community).then((res) => {
+          if (res.ok) {
+            pg.addCommunityArtifact(res.manifest, themeArg);
+            toast.success(`Added ${res.manifest.name}`);
+          } else {
+            toast.error(res.error);
+          }
+        });
+      }
+    } else if (search.component && getComponent(search.component)) {
       pg.add(search.component, search.theme ? getTheme(search.theme).id : undefined);
       toast.success(`Added ${getComponent(search.component)?.meta.name}`);
     } else if (search.theme) {
@@ -78,7 +99,7 @@ function PlaygroundPage() {
           </div>
           <div className={`relative grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] ${inspectorOpen ? "lg:grid-cols-[220px_minmax(0,1fr)_300px]" : ""} xl:grid-cols-[260px_minmax(0,1fr)_320px]`}>
             <aside id="panel-components" className={`${mobile("components")} min-h-0 flex-col border-r bg-card md:flex`} aria-label="Component library">
-              <LibraryPanel blocks={pg.blocks} selectedId={pg.selectedId} onAdd={(s) => { pg.add(s); setPanel("preview"); }} onSelect={(id) => { pg.select(id); setPanel("properties"); }} onMove={pg.move} />
+              <LibraryPanel blocks={pg.blocks} selectedId={pg.selectedId} onAdd={(s) => { pg.add(s); setPanel("preview"); }} onAddCommunity={(m) => { pg.addCommunityArtifact(m); setPanel("preview"); }} onSelect={(id) => { pg.select(id); setPanel("properties"); }} onMove={pg.move} />
             </aside>
             <section id="panel-preview" className={`${mobile("preview")} min-h-0 min-w-0 flex-col md:flex`} aria-label="Live preview">
               <Canvas blocks={pg.blocks} selectedId={pg.selectedId} onSelect={pg.select} mode={mode} onModeChange={setMode} zoom={zoom} onZoomChange={setZoom}

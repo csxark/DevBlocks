@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "community.neon-profile",
+  "slug": "neon-profile",
+  "name": "Neon Profile Hero",
+  "description": "High-contrast cyberpunk profile hero preset with cyan accent bar and focused tagline.",
+  "author": {
+    "name": "DevBlocks Samples",
+    "handle": "devblocks-examples"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "component-preset",
+  "category": "Profile",
+  "keywords": [
+    "neon",
+    "cyberpunk",
+    "hero",
+    "profile",
+    "bar"
+  ],
+  "preview": {
+    "width": 520,
+    "alt": "Cyberpunk neon profile hero card with cyan accent bar",
+    "thumbnailTheme": "cyberpunk"
+  },
+  "docs": {
+    "usage": "Local example preset for profile-hero. Override tagline or bind fields from your profile.",
+    "notes": [
+      "Uses the trusted built-in profile-hero renderer.",
+      "Local example manifest only — not a published community package."
+    ]
+  },
+  "compatibility": {
+    "schemaVersion": "1.0.0",
+    "minCoreVersion": "0.1.0",
+    "rendererVersion": "0.1.0",
+    "registryVersion": "0.1.0"
+  },
+  "supportedThemes": [
+    "cyberpunk",
+    "tokyo-night",
+    "dracula",
+    "github-dark"
+  ],
+  "defaultTheme": "cyberpunk",
+  "theme": "cyberpunk",
+  "supportedExportFormats": [
+    "github",
+    "svg",
+    "react"
+  ],
+  "dependencies": [
+    "profile-hero"
+  ],
+  "origin": {
+    "registryId": "devblocks-examples",
+    "registryName": "DevBlocks Sample Registry (Local Examples)",
+    "sample": true
+  },
+  "sample": true,
+  "renderer": "profile-hero",
+  "props": {
+    "background": "bar",
+    "accent": "#00f0ff",
+    "tagline": "Building resilient developer tooling & neon UIs"
+  }
+}

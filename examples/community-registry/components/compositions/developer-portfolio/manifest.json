@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "community.developer-portfolio",
+  "slug": "developer-portfolio",
+  "name": "Full-Stack Developer Portfolio",
+  "description": "Three-block declarative portfolio combining profile hero, pill skill matrix, and project showcase.",
+  "author": {
+    "name": "DevBlocks Samples",
+    "handle": "devblocks-examples"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "composition",
+  "category": "Profile",
+  "keywords": [
+    "portfolio",
+    "composition",
+    "full-stack",
+    "profile",
+    "skills"
+  ],
+  "preview": {
+    "width": 520,
+    "alt": "Multi-block developer portfolio composition",
+    "thumbnailTheme": "tokyo-night"
+  },
+  "docs": {
+    "usage": "Expands into profile-hero, skill-matrix, and project-showcase blocks in your playground or CLI build.",
+    "notes": [
+      "All three blocks render through trusted built-in DevBlocks renderers.",
+      "Local example manifest only — not a published community package."
+    ]
+  },
+  "compatibility": {
+    "schemaVersion": "1.0.0",
+    "minCoreVersion": "0.1.0",
+    "rendererVersion": "0.1.0",
+    "registryVersion": "0.1.0"
+  },
+  "supportedThemes": "all",
+  "defaultTheme": "tokyo-night",
+  "supportedExportFormats": [
+    "github",
+    "svg",
+    "react"
+  ],
+  "dependencies": [
+    "profile-hero",
+    "skill-matrix",
+    "project-showcase"
+  ],
+  "origin": {
+    "registryId": "devblocks-examples",
+    "registryName": "DevBlocks Sample Registry (Local Examples)",
+    "sample": true
+  },
+  "sample": true,
+  "components": [
+    {
+      "renderer": "profile-hero",
+      "label": "Header",
+      "props": {
+        "background": "grid"
+      }
+    },
+    {
+      "renderer": "skill-matrix",
+      "label": "Core Skills",
+      "props": {
+        "layout": "pills",
+        "showIcons": true,
+        "spacing": 8
+      }
+    },
+    {
+      "renderer": "project-showcase",
+      "label": "Featured Project",
+      "props": {
+        "layout": "card",
+        "status": "Featured"
+      }
+    }
+  ],
+  "layout": {
+    "direction": "vertical",
+    "gap": 16
+  }
+}

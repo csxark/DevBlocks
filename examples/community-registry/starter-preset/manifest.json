@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "community.my-profile-preset",
+  "slug": "my-profile-preset",
+  "name": "My Profile Preset",
+  "description": "Starter declarative component preset based on the trusted profile-hero renderer.",
+  "author": {
+    "name": "Your Name",
+    "handle": "your-github-handle"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "component-preset",
+  "category": "Profile",
+  "keywords": [
+    "starter",
+    "profile",
+    "preset"
+  ],
+  "preview": {
+    "width": 520,
+    "alt": "Starter profile hero preset",
+    "thumbnailTheme": "github-dark"
+  },
+  "docs": {
+    "usage": "Validate locally with `devblocks registry validate ./starter-preset` before submitting.",
+    "notes": [
+      "Only trusted built-in renderer IDs are permitted.",
+      "Do not include scripts, raw HTML, SVG, or JavaScript expressions."
+    ]
+  },
+  "compatibility": {
+    "schemaVersion": "1.0.0",
+    "minCoreVersion": "0.1.0",
+    "rendererVersion": "0.1.0",
+    "registryVersion": "0.1.0"
+  },
+  "supportedThemes": "all",
+  "defaultTheme": "github-dark",
+  "theme": "github-dark",
+  "supportedExportFormats": [
+    "github",
+    "svg",
+    "react"
+  ],
+  "dependencies": [
+    "profile-hero"
+  ],
+  "origin": {
+    "registryId": "community-starter"
+  },
+  "renderer": "profile-hero",
+  "props": {
+    "background": "grid",
+    "tagline": "Open-source builder & maintainer"
+  }
+}

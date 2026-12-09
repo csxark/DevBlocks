@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "community.retro-terminal-bio",
+  "slug": "retro-terminal-bio",
+  "name": "Retro Terminal Bio",
+  "description": "Dracula-styled terminal introduction card with fish shell prompt and cursor indicator.",
+  "author": {
+    "name": "DevBlocks Samples",
+    "handle": "devblocks-examples"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "component-preset",
+  "category": "Animations",
+  "keywords": [
+    "terminal",
+    "retro",
+    "dracula",
+    "shell",
+    "bio"
+  ],
+  "preview": {
+    "width": 520,
+    "alt": "Dracula terminal introduction card",
+    "thumbnailTheme": "dracula"
+  },
+  "docs": {
+    "usage": "Local example preset for terminal-intro with custom prompt symbol and title.",
+    "notes": [
+      "Uses the trusted built-in terminal-intro renderer.",
+      "Local example manifest only — not a published community package."
+    ]
+  },
+  "compatibility": {
+    "schemaVersion": "1.0.0",
+    "minCoreVersion": "0.1.0",
+    "rendererVersion": "0.1.0",
+    "registryVersion": "0.1.0"
+  },
+  "supportedThemes": "all",
+  "defaultTheme": "dracula",
+  "theme": "dracula",
+  "supportedExportFormats": [
+    "github",
+    "svg",
+    "react"
+  ],
+  "dependencies": [
+    "terminal-intro"
+  ],
+  "origin": {
+    "registryId": "devblocks-examples",
+    "registryName": "DevBlocks Sample Registry (Local Examples)",
+    "sample": true
+  },
+  "sample": true,
+  "renderer": "terminal-intro",
+  "props": {
+    "prompt": ">",
+    "windowTitle": "fish — 90x24",
+    "showCursor": true
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "community.minimal-stats",
+  "slug": "minimal-stats",
+  "name": "Minimal Grid Stats",
+  "description": "Compact Nord-themed 2-column statistics grid focused on stars, commits, and pull requests.",
+  "author": {
+    "name": "DevBlocks Samples",
+    "handle": "devblocks-examples"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "component-preset",
+  "category": "Statistics",
+  "keywords": [
+    "stats",
+    "grid",
+    "minimal",
+    "nord",
+    "metrics"
+  ],
+  "preview": {
+    "width": 420,
+    "alt": "Compact grid of developer GitHub statistics",
+    "thumbnailTheme": "nord"
+  },
+  "docs": {
+    "usage": "Local example preset for developer-stats in compact grid mode.",
+    "notes": [
+      "Uses the trusted built-in developer-stats renderer.",
+      "Local example manifest only — not a published community package."
+    ]
+  },
+  "compatibility": {
+    "schemaVersion": "1.0.0",
+    "minCoreVersion": "0.1.0",
+    "rendererVersion": "0.1.0",
+    "registryVersion": "0.1.0"
+  },
+  "supportedThemes": "all",
+  "defaultTheme": "nord",
+  "theme": "nord",
+  "supportedExportFormats": [
+    "github",
+    "svg",
+    "react"
+  ],
+  "dependencies": [
+    "developer-stats"
+  ],
+  "origin": {
+    "registryId": "devblocks-examples",
+    "registryName": "DevBlocks Sample Registry (Local Examples)",
+    "sample": true
+  },
+  "sample": true,
+  "renderer": "developer-stats",
+  "props": {
+    "layout": "grid",
+    "width": 420,
+    "showStars": true,
+    "showCommits": true,
+    "showPRs": true,
+    "showIssues": false,
+    "showContrib": false
+  }
+}

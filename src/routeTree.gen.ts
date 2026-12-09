@@ -15,6 +15,9 @@ import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ReactRouteImport } from './routes/react'
 import { Route as ThemesRouteImport } from './routes/themes'
+import { Route as CommunityIndexRouteImport } from './routes/community.index'
+import { Route as CommunityArtifactIdRouteImport } from './routes/community.$artifactId'
+import { Route as CommunitySubmitRouteImport } from './routes/community.submit'
 import { Route as ComponentsIndexRouteImport } from './routes/components.index'
 import { Route as ComponentsSlugRouteImport } from './routes/components.$slug'
 
@@ -48,6 +51,21 @@ const ThemesRoute = ThemesRouteImport.update({
   path: '/themes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CommunityIndexRoute = CommunityIndexRouteImport.update({
+  id: '/community/',
+  path: '/community/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CommunityArtifactIdRoute = CommunityArtifactIdRouteImport.update({
+  id: '/community/$artifactId',
+  path: '/community/$artifactId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CommunitySubmitRoute = CommunitySubmitRouteImport.update({
+  id: '/community/submit',
+  path: '/community/submit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ComponentsIndexRoute = ComponentsIndexRouteImport.update({
   id: '/components/',
   path: '/components/',
@@ -66,7 +84,10 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/react': typeof ReactRoute
   '/themes': typeof ThemesRoute
+  '/community/$artifactId': typeof CommunityArtifactIdRoute
+  '/community/submit': typeof CommunitySubmitRoute
   '/components/$slug': typeof ComponentsSlugRoute
+  '/community/': typeof CommunityIndexRoute
   '/components/': typeof ComponentsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -76,7 +97,10 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/react': typeof ReactRoute
   '/themes': typeof ThemesRoute
+  '/community/$artifactId': typeof CommunityArtifactIdRoute
+  '/community/submit': typeof CommunitySubmitRoute
   '/components/$slug': typeof ComponentsSlugRoute
+  '/community': typeof CommunityIndexRoute
   '/components': typeof ComponentsIndexRoute
 }
 export interface FileRoutesById {
@@ -87,7 +111,10 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/react': typeof ReactRoute
   '/themes': typeof ThemesRoute
+  '/community/$artifactId': typeof CommunityArtifactIdRoute
+  '/community/submit': typeof CommunitySubmitRoute
   '/components/$slug': typeof ComponentsSlugRoute
+  '/community/': typeof CommunityIndexRoute
   '/components/': typeof ComponentsIndexRoute
 }
 export interface FileRouteTypes {
@@ -99,7 +126,10 @@ export interface FileRouteTypes {
     | '/profile'
     | '/react'
     | '/themes'
+    | '/community/$artifactId'
+    | '/community/submit'
     | '/components/$slug'
+    | '/community/'
     | '/components/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -109,7 +139,10 @@ export interface FileRouteTypes {
     | '/profile'
     | '/react'
     | '/themes'
+    | '/community/$artifactId'
+    | '/community/submit'
     | '/components/$slug'
+    | '/community'
     | '/components'
   id:
     | '__root__'
@@ -119,7 +152,10 @@ export interface FileRouteTypes {
     | '/profile'
     | '/react'
     | '/themes'
+    | '/community/$artifactId'
+    | '/community/submit'
     | '/components/$slug'
+    | '/community/'
     | '/components/'
   fileRoutesById: FileRoutesById
 }
@@ -130,7 +166,10 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   ReactRoute: typeof ReactRoute
   ThemesRoute: typeof ThemesRoute
+  CommunityArtifactIdRoute: typeof CommunityArtifactIdRoute
+  CommunitySubmitRoute: typeof CommunitySubmitRoute
   ComponentsSlugRoute: typeof ComponentsSlugRoute
+  CommunityIndexRoute: typeof CommunityIndexRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
 }
 
@@ -178,6 +217,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ThemesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/community/': {
+      id: '/community/'
+      path: '/community'
+      fullPath: '/community/'
+      preLoaderRoute: typeof CommunityIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/community/$artifactId': {
+      id: '/community/$artifactId'
+      path: '/community/$artifactId'
+      fullPath: '/community/$artifactId'
+      preLoaderRoute: typeof CommunityArtifactIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/community/submit': {
+      id: '/community/submit'
+      path: '/community/submit'
+      fullPath: '/community/submit'
+      preLoaderRoute: typeof CommunitySubmitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/components/': {
       id: '/components/'
       path: '/components'
@@ -202,7 +262,10 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   ReactRoute: ReactRoute,
   ThemesRoute: ThemesRoute,
+  CommunityArtifactIdRoute: CommunityArtifactIdRoute,
+  CommunitySubmitRoute: CommunitySubmitRoute,
   ComponentsSlugRoute: ComponentsSlugRoute,
+  CommunityIndexRoute: CommunityIndexRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -81,7 +81,20 @@ export const fromInstances = (items: ComponentInstance[]): PlaygroundBlock[] =>
   [...items].sort((a, b) => a.order - b.order).map((i) => ({ id: i.instanceId, slug: i.componentId, themeId: i.theme, config: i.props }));
 
 const propValue = z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]);
-const blockSchema = z.object({ id: z.string(), slug: z.string(), themeId: z.string(), config: z.record(z.string(), propValue) });
+const originSchema = z.object({
+  artifactId: z.string(),
+  version: z.string(),
+  registryId: z.string(),
+  kind: z.enum(["component-preset", "composition"]),
+  presetProps: z.record(z.string(), propValue).optional(),
+});
+const blockSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  themeId: z.string(),
+  config: z.record(z.string(), propValue),
+  origin: originSchema.optional(),
+});
 const librarySchema = z.object({
   version: z.literal(2),
   activeId: z.string(),

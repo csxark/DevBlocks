@@ -43,19 +43,85 @@ export function createProgram(io: Io, setCode: (n: number) => void): Command {
     }));
 
   program.command("add")
-    .description("add one or more built-in components to the project")
-    .argument("<components...>", "component ids, e.g. profile-hero skill-matrix")
+    .description("add built-in components or validated community artifacts to the project")
+    .argument("<components...>", "component ids, e.g. profile-hero or community:community.neon-profile")
     .action(run((ctx) => commands.add(ctx, program.commands.find((c) => c.name() === "add")!.args)));
 
+  program.command("update")
+    .description("check or install explicitly approved updates for installed community artifacts")
+    .argument("[artifactId]", "optional community artifact id to update")
+    .option("--refresh", "refresh registry indexes before checking for updates", false)
+    .option("--allow-breaking", "allow major version updates", false)
+    .action(run((ctx) => {
+      const cmd = program.commands.find((c) => c.name() === "update")!;
+      const opts = cmd.opts() as { refresh: boolean; allowBreaking: boolean };
+      return commands.updateCommunityArtifact(ctx, cmd.args[0], opts);
+    }));
+
   program.command("remove").alias("rm")
-    .description("remove components from the project (generated SVGs are kept)")
-    .argument("<components...>", "component ids")
+    .description("remove components or community artifacts from the project (generated SVGs are kept)")
+    .argument("<components...>", "component or artifact ids")
     .action(run((ctx) => commands.remove(ctx, program.commands.find((c) => c.name() === "remove")!.args)));
 
   program.command("list").alias("ls")
-    .description("list the built-in components")
+    .description("list the built-in or community components")
     .option("--installed", "only components configured in this project", false)
-    .action(run((ctx) => commands.list(ctx, program.commands.find((c) => c.name() === "list")!.opts() as { installed: boolean })));
+    .option("--community", "list available community presets and compositions", false)
+    .action(run((ctx) => commands.list(ctx, program.commands.find((c) => c.name() === "list")!.opts() as { installed: boolean; community: boolean })));
+
+  program.command("search")
+    .description("search configured community registries and local examples")
+    .argument("<query>", "search query")
+    .option("--category <category>", "filter by category", "all")
+    .option("--theme <theme>", "filter by supported theme", "all")
+    .option("--type <type>", "filter by artifact type (component-preset|composition|all)", "all")
+    .action(run((ctx) => {
+      const cmd = program.commands.find((c) => c.name() === "search")!;
+      const opts = cmd.opts() as { category: string; theme: string; type: "all" | "component-preset" | "composition" };
+      return commands.searchCommunity(ctx, cmd.args[0] ?? "", opts);
+    }));
+
+  program.command("inspect")
+    .description("display metadata, preview info, compatibility and hash for a community artifact")
+    .argument("<artifactId>", "community artifact id, e.g. community.neon-profile")
+    .action(run((ctx) => {
+      const cmd = program.commands.find((c) => c.name() === "inspect")!;
+      return commands.inspectArtifact(ctx, cmd.args[0] ?? "");
+    }));
+
+  const registryCmd = program.command("registry").description("manage community registry sources and validate local manifests");
+  registryCmd.command("list")
+    .description("list configured community registries and the local offline example registry")
+    .action(run((ctx) => commands.registryList(ctx)));
+  registryCmd.command("add")
+    .description("add an HTTPS static JSON community registry source")
+    .argument("<name>", "local alias for this registry")
+    .argument("<url>", "HTTPS URL to registry.json")
+    .action(run((ctx) => {
+      const cmd = registryCmd.commands.find((c) => c.name() === "add")!;
+      return commands.registryAdd(ctx, cmd.args[0] ?? "", cmd.args[1] ?? "");
+    }));
+  registryCmd.command("remove")
+    .description("remove a configured community registry source")
+    .argument("<name>", "registry alias")
+    .action(run((ctx) => {
+      const cmd = registryCmd.commands.find((c) => c.name() === "remove")!;
+      return commands.registryRemove(ctx, cmd.args[0] ?? "");
+    }));
+  registryCmd.command("update")
+    .description("refresh cached registry indexes from configured HTTPS sources")
+    .argument("[name]", "optional registry alias to refresh")
+    .action(run((ctx) => {
+      const cmd = registryCmd.commands.find((c) => c.name() === "update")!;
+      return commands.registryUpdate(ctx, cmd.args[0]);
+    }));
+  registryCmd.command("validate")
+    .description("validate a local registry directory or single component manifest directory")
+    .argument("<dir>", "path to registry or component directory")
+    .action(run((ctx) => {
+      const cmd = registryCmd.commands.find((c) => c.name() === "validate")!;
+      return commands.registryValidateDir(ctx, cmd.args[0] ?? ".");
+    }));
 
   program.command("validate")
     .description("check configuration, profile, themes, properties and paths")

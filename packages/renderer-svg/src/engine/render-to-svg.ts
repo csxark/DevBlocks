@@ -12,6 +12,8 @@ import { toSvgTheme } from "./theme-adapter.ts";
 
 /** Bump when the engine's shared output changes (fonts, post-processing). Part of every cache key. */
 export const RENDERER_VERSION = "2a.2";
+/** Semantic compatibility version declared by community registry manifests. */
+export const RENDERER_COMPAT_VERSION = "0.1.0";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

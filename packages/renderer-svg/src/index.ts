@@ -3,7 +3,7 @@
  * Environment-agnostic: install loaders first (`@devblocks/renderer-svg/node` useNodeAssets(), or the
  * `/browser` adapters), then call renderToSvg().
  */
-export { renderToSvg, renderComposition, findComponent, sanitizeConfig, clearSvgCache, svgCacheSize, RENDERER_VERSION } from "./engine/render-to-svg.ts";
+export { renderToSvg, renderComposition, findComponent, sanitizeConfig, clearSvgCache, svgCacheSize, RENDERER_VERSION, RENDERER_COMPAT_VERSION } from "./engine/render-to-svg.ts";
 export { validateSvg, type SvgValidation } from "./engine/svg-validator.ts";
 export {
   setFontLoader, hasFontLoader, loadFonts, FONT_FILES, BUNDLED_FONT_FILES, FONT_SANS, FONT_MONO,
