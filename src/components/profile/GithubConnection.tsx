@@ -241,7 +241,20 @@ export function GithubConnection() {
     let active = true;
     void fetch("/api/github/auth/status", { credentials: "same-origin" })
       .then(async (response) => {
+        if (response.status === 404) {
+          if (active) {
+            setContributionAuth({ availability: "unconfigured", enabled: false, connected: false });
+          }
+          return;
+        }
         if (!response.ok) throw new Error("Could not check GitHub authorization status.");
+        const contentType = response.headers.get("content-type") ?? "";
+        if (!contentType.includes("application/json")) {
+          if (active) {
+            setContributionAuth({ availability: "unconfigured", enabled: false, connected: false });
+          }
+          return;
+        }
         const data: unknown = await response.json();
         if (!data || typeof data !== "object")
           throw new Error("Invalid authorization status response.");
