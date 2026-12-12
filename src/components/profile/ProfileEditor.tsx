@@ -248,7 +248,7 @@ export function ProfileEditor() {
             label="GitHub username"
             value={p.username}
             onChange={(v) => patch({ username: v })}
-            placeholder="Enter your GitHub username"
+            placeholder="Your handle (e.g. octocat)"
           />
           <Field
             id="pf-github"
