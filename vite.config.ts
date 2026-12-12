@@ -1,10 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { workspaceAliases } from "./scripts/workspace-aliases";
-import { handleGithubContributionRequest } from "./src/server/github-contributions";
+import type { handleGithubContributionRequest } from "./src/server/github-contributions";
 
 async function readNodeRequestBody(req: IncomingMessage): Promise<Uint8Array | undefined> {
   if (req.method === "GET" || req.method === "HEAD") return undefined;
@@ -45,35 +46,54 @@ async function writeWebResponse(res: ServerResponse, response: Response) {
   res.end(payload);
 }
 
-/** Handles `/api/github/*` requests identically during local Vite dev and preview. */
+/** Handles `/api/github/*` requests identically during local Vite dev and preview without bundling server deps at config load time. */
 function devGithubApiPlugin(): Plugin {
-  const middleware = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-    if (!req.url?.startsWith("/api/github/")) {
-      next();
-      return;
-    }
-    try {
-      const request = await toWebRequest(req);
-      const response = await handleGithubContributionRequest(request, process.env);
-      if (!response) {
+  type Handler = typeof handleGithubContributionRequest;
+  const createMiddleware =
+    (loadHandler: () => Promise<Handler>) =>
+    async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+      if (!req.url?.startsWith("/api/github/")) {
         next();
         return;
       }
-      await writeWebResponse(res, response);
-    } catch (error) {
-      console.error(error);
-      res.statusCode = 500;
-      res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ error: "Internal server error" }));
-    }
-  };
+      try {
+        const handleRequest = await loadHandler();
+        const request = await toWebRequest(req);
+        const response = await handleRequest(request, process.env);
+        if (!response) {
+          next();
+          return;
+        }
+        await writeWebResponse(res, response);
+      } catch (error) {
+        console.error(error);
+        res.statusCode = 500;
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ error: "Internal server error" }));
+      }
+    };
   return {
     name: "devblocks-github-api",
     configureServer(server) {
-      server.middlewares.use(middleware);
+      server.middlewares.use(
+        createMiddleware(async () => {
+          const mod = await server.ssrLoadModule("/src/server/github-contributions.ts");
+          return mod["handleGithubContributionRequest"] as Handler;
+        }),
+      );
     },
     configurePreviewServer(server) {
-      server.middlewares.use(middleware);
+      const handlerUrl = pathToFileURL(
+        path.resolve(import.meta.dirname, "./src/server/github-contributions.ts"),
+      ).href;
+      server.middlewares.use(
+        createMiddleware(async () => {
+          const mod = (await import(/* @vite-ignore */ handlerUrl)) as {
+            handleGithubContributionRequest: Handler;
+          };
+          return mod.handleGithubContributionRequest;
+        }),
+      );
     },
   };
 }
