@@ -9,10 +9,11 @@ const showcase = getComponent("project-showcase")!;
 const stats = getComponent("developer-stats")!;
 
 describe("centralized profile", () => {
-  it("starts with the owner's identity and no invented details", () => {
-    expect(defaultProfile.displayName).toBe("Ark Tandon");
-    expect(defaultProfile.username).toBe("csxark");
-    expect(defaultProfile.githubUrl).toBe("https://github.com/csxark");
+  it("starts empty with no hardcoded personal identity", () => {
+    expect(defaultProfile.displayName).toBe("");
+    expect(defaultProfile.username).toBe("");
+    expect(defaultProfile.githubUrl).toBe("");
+    expect(defaultProfile.links).toEqual([]);
     expect(defaultProfile.projects).toEqual([]);
     expect(defaultProfile.contributions).toEqual([]);
   });
@@ -105,7 +106,8 @@ describe("centralized profile", () => {
     expect(!r.ok && r.error).toContain("skills");
   });
   it("fills fields missing from a partial file with defaults", () => {
-    const r = parseProfileJson(JSON.stringify({ tagline: "hi" }), defaultProfile);
-    expect(r.ok && r.profile.username).toBe("csxark");
+    const fallback = { ...defaultProfile, username: "octocat" };
+    const r = parseProfileJson(JSON.stringify({ tagline: "hi" }), fallback);
+    expect(r.ok && r.profile.username).toBe("octocat");
   });
 });

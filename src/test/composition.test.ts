@@ -88,13 +88,14 @@ describe("local persistence", () => {
 
 describe("composition export", () => {
   const bs = [b("a"), b("b", "developer-stats")];
+  const sampleProfile = { ...defaultProfile, displayName: "Ada Lovelace", username: "ada" };
   it("README references relative SVG assets with alt text, one per block", async () => {
-    const out = await buildExport(bs, defaultProfile, { assetDir: "assets/profile" });
+    const out = await buildExport(bs, sampleProfile, { assetDir: "assets/profile" });
     expect(out.assets.map((a) => a.path)).toEqual([
       "assets/profile/profile-hero.svg",
       "assets/profile/developer-stats.svg",
     ]);
-    expect(out.readme).toContain("![Ark Tandon — @csxark](./assets/profile/profile-hero.svg)");
+    expect(out.readme).toContain("![Ada Lovelace — @ada](./assets/profile/profile-hero.svg)");
     expect(out.readme).toContain("Sample data · not live");
   });
   it("defaults to assets/devblocks and numbers repeated components in order", async () => {

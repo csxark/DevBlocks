@@ -15,7 +15,7 @@ describe("property validation", () => {
   it("flags invalid URLs and accepts valid ones", () => {
     const prop = hero.properties.find((p) => p.key === "avatarUrl")!;
     expect(validateValue(prop, "not a url")?.severity).toBe("error");
-    expect(validateValue(prop, "https://github.com/csxark.png")).toBeNull();
+    expect(validateValue(prop, "https://github.com/octocat.png")).toBeNull();
     expect(isValidUrl("javascript:alert(1)")).toBe(false);
   });
   it("flags wrong property types and unknown select options", () => {
@@ -23,8 +23,12 @@ describe("property validation", () => {
     expect(validateValue(bg, 3)?.message).toContain("must be a select");
     expect(validateValue(bg, "stripes")?.message).toContain("unknown option");
   });
-  it("default configurations validate cleanly", () => {
-    expect(validateConfig(hero, resolveConfig(hero, hero.defaults, defaultProfile))).toEqual([]);
+  it("configured profile defaults validate cleanly and blank required fields report errors", () => {
+    const sample = { ...defaultProfile, displayName: "Ada Lovelace", username: "ada" };
+    expect(validateConfig(hero, resolveConfig(hero, hero.defaults, sample))).toEqual([]);
+    expect(
+      validateConfig(hero, resolveConfig(hero, hero.defaults, defaultProfile)).length,
+    ).toBeGreaterThan(0);
   });
   it("component validator catches broken metadata", () => {
     const broken = {

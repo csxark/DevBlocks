@@ -30,7 +30,7 @@ const profile: DeveloperProfile = {
     {
       name: "devblocks",
       description: "Profile blocks for READMEs",
-      url: "https://github.com/csxark/devblocks",
+      url: "https://github.com/devblocks/devblocks",
       tags: ["TypeScript", "Satori"],
     },
   ],

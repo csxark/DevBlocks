@@ -1,14 +1,17 @@
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useDocumentMeta } from "@/application/DocumentHead";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Canvas, type PreviewMode } from "@/components/playground/Canvas";
 import { Inspector } from "@/components/playground/Inspector";
 import { LibraryPanel } from "@/components/playground/LibraryPanel";
 import { PlaygroundToolbar } from "@/components/playground/PlaygroundToolbar";
 import { usePlayground } from "@/hooks/use-playground";
 import { findCommunityManifestSync, resolveCommunityManifest } from "@/community/store";
+import { setProfile, useProfile } from "@/profile/store";
 import { getComponent } from "@devblocks/registry";
 import { getTheme } from "@devblocks/core";
 
@@ -33,6 +36,9 @@ export function PlaygroundPage() {
     twitterCard: "summary",
   });
   const pg = usePlayground();
+  const profile = useProfile();
+  const [promptHandle, setPromptHandle] = useState("");
+  const [promptDismissed, setPromptDismissed] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const search = schema.parse(Object.fromEntries(searchParams.entries()));
   const [mode, setMode] = useState<PreviewMode>("react");
@@ -85,6 +91,56 @@ export function PlaygroundPage() {
       ) : (
         <>
           <PlaygroundToolbar pg={pg} />
+          {!profile.username.trim() && !promptDismissed && (
+            <form
+              className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = promptHandle.trim().replace(/^@+/, "");
+                if (!clean) return;
+                setProfile({
+                  ...profile,
+                  username: clean,
+                  githubUrl: profile.githubUrl || `https://github.com/${encodeURIComponent(clean)}`,
+                });
+                toast.success(`Set GitHub handle to @${clean}`);
+              }}
+            >
+              <span className="text-muted-foreground">
+                Add your GitHub username to personalize previews:
+              </span>
+              <Input
+                aria-label="Enter your GitHub username"
+                placeholder="Enter your GitHub username"
+                value={promptHandle}
+                onChange={(e) => setPromptHandle(e.target.value)}
+                className="h-7 w-48 max-w-full bg-background text-xs"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                className="h-7 px-2.5 text-xs"
+                disabled={!promptHandle.trim().replace(/^@+/, "")}
+              >
+                Apply
+              </Button>
+              <Link
+                to="/profile"
+                className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                Full profile
+              </Link>
+              <button
+                type="button"
+                aria-label="Dismiss username prompt"
+                onClick={() => setPromptDismissed(true)}
+                className="ml-auto rounded px-1.5 py-0.5 text-muted-foreground hover:text-foreground"
+              >
+                Dismiss
+              </button>
+            </form>
+          )}
           <div
             className="grid grid-cols-3 border-b md:hidden"
             role="tablist"

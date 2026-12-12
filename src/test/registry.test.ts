@@ -56,17 +56,18 @@ describe("registry search and filters", () => {
 describe("export adapters", () => {
   const c = registry[0]!;
   const theme = getTheme("nord");
-  const cfg = resolveConfig(c, c.defaults, defaultProfile);
+  const sampleProfile = { ...defaultProfile, displayName: "Ada Lovelace", username: "ada" };
+  const cfg = resolveConfig(c, c.defaults, sampleProfile);
   it("GitHub Markdown references a static SVG with alt text", () => {
     const md = renderMarkdown(c, cfg, theme);
-    expect(md).toContain(`![Ark Tandon — @csxark](./assets/devblocks/${c.meta.slug}-nord.svg)`);
+    expect(md).toContain(`![Ada Lovelace — @ada](./assets/devblocks/${c.meta.slug}-nord.svg)`);
     expect(md).not.toContain("<script");
   });
   it("React output imports the component and passes theme and props", () => {
     const r = renderReact(c, cfg, theme);
     expect(r).toContain('import { ProfileHero } from "@devblocks/react";');
     expect(r).toContain('theme="nord"');
-    expect(r).toContain('name="Ark Tandon"');
+    expect(r).toContain('name="Ada Lovelace"');
   });
   it("renderAll only emits the component's declared targets", async () => {
     expect((await renderAll(c, cfg, theme)).map((o) => o.target)).toEqual(c.meta.targets);

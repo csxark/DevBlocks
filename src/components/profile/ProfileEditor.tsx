@@ -241,12 +241,14 @@ export function ProfileEditor() {
             label="Display name"
             value={p.displayName}
             onChange={(v) => patch({ displayName: v })}
+            placeholder="Your name"
           />
           <Field
             id="pf-username"
             label="GitHub username"
             value={p.username}
             onChange={(v) => patch({ username: v })}
+            placeholder="Enter your GitHub username"
           />
           <Field
             id="pf-github"
@@ -254,6 +256,7 @@ export function ProfileEditor() {
             url
             value={p.githubUrl}
             onChange={(v) => patch({ githubUrl: v })}
+            placeholder="https://github.com/your-username"
           />
           <Field
             id="pf-blog"

@@ -14,9 +14,10 @@ import { motion } from "motion/react";
 import { useState } from "react";
 import { useDocumentMeta } from "@/application/DocumentHead";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ComponentPreview, PreviewStage } from "@/components/preview/ComponentPreview";
 import { ComponentCard } from "@/components/registry/ComponentCard";
-import { useProfile } from "@/profile/store";
+import { setProfile, useProfile } from "@/profile/store";
 import { getComponent } from "@devblocks/registry";
 import { getTheme, themes } from "@devblocks/core";
 
@@ -65,9 +66,15 @@ function Section({
 
 function Hero() {
   const [themeId, setThemeId] = useState("github-dark");
+  const profile = useProfile();
+  const [handleInput, setHandleInput] = useState("");
   const hero = getComponent("profile-hero")!;
   const stats = getComponent("developer-stats")!;
   const theme = getTheme(themeId);
+  const currentHandle = profile.username.trim();
+  const previewProfile = currentHandle
+    ? profile
+    : { ...profile, displayName: profile.displayName || "Your name" };
   return (
     <section className="relative overflow-hidden border-b">
       <div className="absolute inset-0 bg-[linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)] [background-size:48px_48px] opacity-40 [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
@@ -137,9 +144,54 @@ function Hero() {
                 );
               })}
             </div>
+            <form
+              className="mb-4 flex flex-wrap items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = handleInput.trim().replace(/^@+/, "");
+                if (!clean) return;
+                setProfile({
+                  ...profile,
+                  username: clean,
+                  githubUrl: profile.githubUrl || `https://github.com/${encodeURIComponent(clean)}`,
+                });
+                setHandleInput("");
+              }}
+            >
+              <Input
+                aria-label="Enter your GitHub username"
+                placeholder={
+                  currentHandle ? `GitHub: @${currentHandle}` : "Enter your GitHub username"
+                }
+                value={handleInput}
+                onChange={(e) => setHandleInput(e.target.value)}
+                className="h-8 min-w-0 flex-1 bg-background text-xs sm:max-w-56"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                className="h-8 text-xs"
+                disabled={!handleInput.trim().replace(/^@+/, "")}
+              >
+                Preview handle
+              </Button>
+            </form>
             <div className="grid gap-3">
-              <ComponentPreview component={hero} config={hero.defaults} theme={theme} />
-              <ComponentPreview component={stats} config={stats.defaults} theme={theme} />
+              <ComponentPreview
+                component={hero}
+                config={{
+                  ...hero.defaults,
+                  name: previewProfile.displayName,
+                  username: previewProfile.username,
+                }}
+                theme={theme}
+              />
+              <ComponentPreview
+                component={stats}
+                config={{ ...stats.defaults, username: previewProfile.username }}
+                theme={theme}
+              />
             </div>
           </PreviewStage>
         </motion.div>
