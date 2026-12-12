@@ -23,6 +23,9 @@ import type { ComponentConfiguration, DeveloperProfile, PlaygroundBlock } from "
 
 const profile: DeveloperProfile = {
   ...defaultProfile,
+  displayName: "Ada Lovelace",
+  username: "ada",
+  githubUrl: "https://github.com/ada",
   tagline: "Building developer tools",
   bio: "Open-source maintainer.",
   skills: ["TypeScript", "React", "Rust", "Go"],

@@ -83,5 +83,5 @@ export const profileHero: ComponentManifest = {
     notes: ["The avatar falls back to initials when no URL is set."],
   },
   renderer: TEMPLATE_RENDERERS,
-  summary: { title: "{name|Your name}", subtitle: "[@{username}]" },
+  summary: { title: "{name|Your name}", subtitle: "@{username}" },
 };
